@@ -16,7 +16,12 @@ interface GatewayResolveData {
   fid?: string;
   uk?: string;
   shareid?: string;
+  surl?: string;
+  hasHls?: boolean;
+  hasDirectStream?: boolean;
 }
+
+type QualityOption = '720' | '480' | '360' | 'original';
 
 export default function TeraboxVideoPlayer() {
   const [inputUrl, setInputUrl] = useState<string>('');
@@ -39,13 +44,17 @@ export default function TeraboxVideoPlayer() {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
-  const [volume, setVolume] = useState<number>(0.9);
+  const [volume] = useState<number>(0.9);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const [selectedQuality, setSelectedQuality] = useState<QualityOption>('720');
+  const [hasHlsSupport, setHasHlsSupport] = useState<boolean>(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const lastTimeUpdateRef = useRef<number>(0);
+  const playAttemptIdRef = useRef<number>(0);
 
   // Load saved gateway URL on mount
   useEffect(() => {
@@ -107,9 +116,22 @@ export default function TeraboxVideoPlayer() {
     }
   };
 
-  const attachAndPlayStream = useCallback((streamUrl: string, forceHls = false) => {
+  const getApiBase = useCallback(() => {
+    const cleanGateway = gatewayUrl.replace(/\/$/, '');
+    return cleanGateway ? `${cleanGateway}/api/terabox.php` : '/api/terabox.php';
+  }, [gatewayUrl]);
+
+  const attachAndPlayStream = useCallback((
+    streamUrl: string,
+    options?: { forceHls?: boolean; fallbackMp4Url?: string; resumeAt?: number }
+  ) => {
     const video = videoRef.current;
     if (!video) return;
+
+    const attemptId = ++playAttemptIdRef.current;
+    const forceHls = options?.forceHls ?? false;
+    const fallbackMp4Url = options?.fallbackMp4Url;
+    const resumeAt = options?.resumeAt ?? 0;
 
     if (hlsRef.current) {
       hlsRef.current.destroy();
@@ -119,93 +141,146 @@ export default function TeraboxVideoPlayer() {
     setErrorMessage(null);
     setIsLoading(true);
 
-    const isExplicitHls = forceHls || streamUrl.includes('.m3u8');
+    const isExplicitHls = forceHls || streamUrl.includes('.m3u8') || streamUrl.includes('mode=m3u8');
 
-    const playNative = () => {
+    const playNative = (nativeUrl: string) => {
+      if (attemptId !== playAttemptIdRef.current) return;
+
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
       }
 
-      // Detach any previous media to prevent abort race conditions
       video.pause();
-      video.removeAttribute('src');
-      video.load();
-
-      video.src = streamUrl;
+      video.onerror = null;
+      video.src = nativeUrl;
       video.preload = 'auto';
+      video.volume = volume;
+      video.playbackRate = playbackSpeed;
       video.load();
 
-      const onCanPlay = () => {
+      let started = false;
+      const startPlaybackNow = () => {
+        if (started || attemptId !== playAttemptIdRef.current) return;
+        started = true;
+        if (resumeAt > 0 && isFinite(video.duration) && resumeAt < video.duration) {
+          video.currentTime = resumeAt;
+        }
         setIsLoading(false);
         setIsBuffering(false);
-        video.removeEventListener('canplay', onCanPlay);
+        video.playbackRate = playbackSpeed;
         video.play().then(() => setIsPlaying(true)).catch(() => {
-          // Autoplay policy: muted or requires user gesture, not a broken link
           setIsPlaying(false);
         });
       };
 
+      const onCanPlay = () => {
+        video.removeEventListener('canplay', onCanPlay);
+        video.removeEventListener('loadeddata', onCanPlay);
+        startPlaybackNow();
+      };
+
+      video.addEventListener('loadeddata', onCanPlay);
       video.addEventListener('canplay', onCanPlay);
 
       video.onerror = () => {
+        if (attemptId !== playAttemptIdRef.current) return;
         const err = video.error;
-        // Ignore user-aborted or rapid-reload abort errors (code 1)
         if (err && err.code === 1) return;
 
         setIsLoading(false);
         setIsBuffering(false);
-        setErrorMessage('Failed to load video stream. The link may have expired or gateway is temporarily busy. Tap Try Again below.');
+        setErrorMessage('Failed to load video stream. The link may have expired or the server connection timed out. Tap Try Again below.');
       };
     };
 
     if (isExplicitHls && Hls.isSupported()) {
       const hls = new Hls({
         enableWorker: true,
-        lowLatencyMode: true,
-        backBufferLength: 30,
-        maxBufferLength: 30,
-        maxMaxBufferLength: 60,
-        maxBufferSize: 20 * 1000 * 1000, // 20 MB
-        startLevel: -1,           // auto-select quality for fastest start
-        abrEwmaDefaultEstimate: 500000, // assume 500 kbps initially (conservative → starts fast)
-        testBandwidth: true,
+        lowLatencyMode: false,
+        startPosition: resumeAt > 0 ? resumeAt : -1,
+        backBufferLength: 20,
+        maxBufferLength: 20,
+        maxMaxBufferLength: 45,
+        maxBufferSize: 30 * 1000 * 1000,
+        startLevel: -1,
+        abrEwmaDefaultEstimate: 1200000,
+        fragLoadingTimeOut: 15000,
+        fragLoadingMaxRetry: 3,
+        manifestLoadingTimeOut: 12000,
+        manifestLoadingMaxRetry: 2,
       });
 
       hls.loadSource(streamUrl);
       hls.attachMedia(video);
 
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (attemptId !== playAttemptIdRef.current) return;
         setIsLoading(false);
+        setIsBuffering(false);
+        video.volume = volume;
+        video.playbackRate = playbackSpeed;
         video.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
       });
 
+      let fatalRetries = 0;
       hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) {
-          console.warn('HLS encountered fatal error, gracefully falling back to native player:', data);
-          hls.destroy();
-          hlsRef.current = null;
-          playNative();
+        if (attemptId !== playAttemptIdRef.current || !data.fatal) return;
+
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && fatalRetries < 1) {
+          fatalRetries += 1;
+          hls.startLoad();
+          return;
+        }
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && fatalRetries < 1) {
+          fatalRetries += 1;
+          hls.recoverMediaError();
+          return;
+        }
+
+        // Seamless fallback to Range-chunked direct MP4 stream
+        hls.destroy();
+        hlsRef.current = null;
+        if (fallbackMp4Url) {
+          setStatusText('Switching to direct stream...');
+          setSelectedQuality('original');
+          playNative(fallbackMp4Url);
+        } else {
+          setIsLoading(false);
+          setIsBuffering(false);
+          setErrorMessage('Failed to load video stream. Tap Try Again below.');
         }
       });
 
       hlsRef.current = hls;
-    } else if (video.canPlayType('application/vnd.apple.mpegurl') && isExplicitHls) {
+    } else if (isExplicitHls && video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = streamUrl;
       video.onloadeddata = () => {
+        if (attemptId !== playAttemptIdRef.current) return;
+        if (resumeAt > 0 && isFinite(video.duration) && resumeAt < video.duration) {
+          video.currentTime = resumeAt;
+        }
         setIsLoading(false);
+        setIsBuffering(false);
+        video.playbackRate = playbackSpeed;
         video.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
       };
       video.onerror = () => {
-        playNative();
+        if (attemptId !== playAttemptIdRef.current) return;
+        if (fallbackMp4Url) {
+          setSelectedQuality('original');
+          playNative(fallbackMp4Url);
+        } else {
+          setIsLoading(false);
+          setErrorMessage('Failed to load video stream. Tap Try Again below.');
+        }
       };
     } else {
-      // Direct MP4 / Range Stream (Standard TeraBox media proxy mode)
-      playNative();
+      playNative(fallbackMp4Url || streamUrl);
     }
-  }, []);
+  }, [volume, playbackSpeed]);
 
-  // Skip forward or backward by seconds (Reference Image 2)
+  // Skip forward or backward by seconds
   const skipTime = (seconds: number) => {
     if (!videoRef.current) return;
     const newTime = Math.min(Math.max(videoRef.current.currentTime + seconds, 0), duration || 99999);
@@ -214,18 +289,19 @@ export default function TeraboxVideoPlayer() {
     resetControlsTimeout();
   };
 
-  // Core play logic — resolve first, then stream for reliability
+  // Core play logic: resolve first, use fast HLS streaming for large/instant playback with Range MP4 fallback
   const startPlayback = useCallback(async (rawUrl: string) => {
     const raw = rawUrl.trim();
     if (!raw) return;
 
     setErrorMessage(null);
     setIsLoading(true);
-    setStatusText('Resolving link...');
+    setStatusText('Resolving TeraBox link...');
 
     // Direct files (.mp4 or direct .m3u8)
     if (raw.endsWith('.mp4') || raw.endsWith('.webm') || raw.includes('.m3u8')) {
       setCurrentSurl('');
+      setHasHlsSupport(raw.includes('.m3u8'));
       setMetadata({ name: raw.split('/').pop() || 'Direct Video' });
       setPlayerVisible(true);
       attachAndPlayStream(raw);
@@ -233,18 +309,12 @@ export default function TeraboxVideoPlayer() {
     }
 
     const surl = extractSurl(raw);
-    if (!surl) {
-      setIsLoading(false);
-      setErrorMessage('Invalid TeraBox share link format. Please paste a full TeraBox share URL.');
-      return;
-    }
+    const apiBase = getApiBase();
+    const resolveParam = surl && !raw.includes('?') && raw.includes('/s/')
+      ? `surl=${encodeURIComponent(surl)}`
+      : `url=${encodeURIComponent(raw)}`;
+    const resolveUrl = `${apiBase}?mode=resolve&${resolveParam}&t=${Date.now()}`;
 
-    setCurrentSurl(surl);
-    const cleanGateway = gatewayUrl.replace(/\/$/, '');
-    const apiBase = cleanGateway ? `${cleanGateway}/api/terabox.php` : '/api/terabox.php';
-    const resolveUrl = `${apiBase}?mode=resolve&surl=${encodeURIComponent(surl)}&t=${Date.now()}`;
-
-    // Step 1: Resolve metadata first (gets dlink from TeraBox API)
     try {
       setStatusText('Fetching video info...');
       const resolveRes = await fetch(resolveUrl, {
@@ -260,39 +330,72 @@ export default function TeraboxVideoPlayer() {
         setIsLoading(false);
         setStatusText('');
         setErrorMessage(errMsg);
-        setPlayerVisible(true); // Show player shell for iframe fallback
+        setPlayerVisible(true);
         return;
       }
 
-      if (resolveJson) {
-        const fileData = resolveJson.data || resolveJson.list?.[0] || resolveJson;
-        setMetadata({
-          name: fileData.name || fileData.file_name || fileData.server_filename || fileData.title || `TeraBox Video`,
-          size: fileData.size || fileData.sizeBytes,
-          thumb: fileData.thumb || fileData.thumbs?.url3 || fileData.thumbnail,
-          dlink: fileData.dlink,
-        });
-      }
+      const fileData = resolveJson?.data || resolveJson?.list?.[0] || resolveJson || {};
+      const resolvedSurl = fileData.surl || surl;
+      setCurrentSurl(resolvedSurl);
 
-      // Step 2: Stream via proxy using the resolved dlink through our gateway
-      setStatusText('Starting stream...');
-      const streamEndpoint = `${apiBase}?mode=stream&surl=${encodeURIComponent(surl)}&t=${Date.now()}`;
+      const hlsAvailable = Boolean(fileData.hasHls);
+      setHasHlsSupport(hlsAvailable);
+
+      setMetadata({
+        name: fileData.name || fileData.file_name || fileData.server_filename || fileData.title || 'TeraBox Video',
+        size: fileData.size || fileData.sizeBytes,
+        thumb: fileData.thumb || fileData.thumbs?.url3 || fileData.thumbnail,
+        dlink: fileData.dlink,
+        surl: resolvedSurl,
+        hasHls: hlsAvailable,
+        hasDirectStream: Boolean(fileData.hasDirectStream || fileData.dlink),
+      });
+
+      const directStreamUrl = `${apiBase}?mode=stream&surl=${encodeURIComponent(resolvedSurl)}`;
+      const initialQ: QualityOption = hlsAvailable
+        ? (selectedQuality === 'original' ? '720' : selectedQuality)
+        : 'original';
+      setSelectedQuality(initialQ);
+
       setPlayerVisible(true);
-      attachAndPlayStream(streamEndpoint);
+      if (hlsAvailable && initialQ !== 'original') {
+        setStatusText('Starting fast HD stream...');
+        const hlsEndpoint = `${apiBase}?mode=m3u8&surl=${encodeURIComponent(resolvedSurl)}&q=${initialQ}`;
+        attachAndPlayStream(hlsEndpoint, { forceHls: true, fallbackMp4Url: directStreamUrl });
+      } else {
+        setStatusText('Starting stream...');
+        attachAndPlayStream(directStreamUrl, { forceHls: false });
+      }
 
     } catch (err: any) {
       setIsLoading(false);
       setStatusText('');
       if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
-        setErrorMessage('Request timed out. The gateway may be busy — please try again.');
+        setErrorMessage('Request timed out. The server may be busy, please try again.');
       } else {
         setErrorMessage('Network error connecting to gateway. Check your connection and try again.');
       }
       setPlayerVisible(true);
     }
+  }, [getApiBase, attachAndPlayStream, selectedQuality]);
 
-    // end of startPlayback
-  }, [gatewayUrl, attachAndPlayStream]);
+  const handleQualityChange = (q: QualityOption) => {
+    setSelectedQuality(q);
+    setShowSettingsMenu(false);
+    if (!currentSurl) return;
+    const resumeAt = videoRef.current?.currentTime || 0;
+    const apiBase = getApiBase();
+    const directStreamUrl = `${apiBase}?mode=stream&surl=${encodeURIComponent(currentSurl)}`;
+
+    if (q !== 'original' && hasHlsSupport) {
+      setStatusText(`Switching to ${q}p...`);
+      const hlsEndpoint = `${apiBase}?mode=m3u8&surl=${encodeURIComponent(currentSurl)}&q=${q}`;
+      attachAndPlayStream(hlsEndpoint, { forceHls: true, fallbackMp4Url: directStreamUrl, resumeAt });
+    } else {
+      setStatusText('Switching to Original MP4...');
+      attachAndPlayStream(directStreamUrl, { forceHls: false, resumeAt });
+    }
+  };
 
   // Main Handler: Fetch from terabox-gateway and play stream
   const handlePlaySubmit = async (e: React.FormEvent) => {
@@ -411,7 +514,14 @@ export default function TeraboxVideoPlayer() {
           <video
             ref={videoRef}
             preload="auto"
-            onTimeUpdate={() => videoRef.current && setCurrentTime(videoRef.current.currentTime)}
+            onTimeUpdate={() => {
+              if (!videoRef.current) return;
+              const now = performance.now();
+              if (now - lastTimeUpdateRef.current >= 250) {
+                lastTimeUpdateRef.current = now;
+                setCurrentTime(videoRef.current.currentTime);
+              }
+            }}
             onLoadedMetadata={() => videoRef.current && setDuration(videoRef.current.duration)}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
@@ -438,7 +548,7 @@ export default function TeraboxVideoPlayer() {
           {isBuffering && isPlaying && !isLoading && (
             <div style={{
               position: 'absolute', top: '16px', right: '16px',
-              background: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(8px)',
+              background: 'rgba(15, 23, 42, 0.92)',
               padding: '6px 14px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.12)',
               display: 'flex', alignItems: 'center', gap: '8px', zIndex: 9,
               color: '#38bdf8', fontSize: '0.8rem', fontWeight: 600, pointerEvents: 'none'
@@ -451,9 +561,9 @@ export default function TeraboxVideoPlayer() {
           {/* Cute Character Loading Animation Overlay */}
           {isLoading && (
             <div style={{
-              position: 'absolute', inset: 0, background: 'rgba(10, 11, 18, 0.92)',
+              position: 'absolute', inset: 0, background: 'rgba(10, 11, 18, 0.94)',
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              zIndex: 10, backdropFilter: 'blur(6px)'
+              zIndex: 10
             }}>
               <style>{`
                 @keyframes cuteFloat {
@@ -700,7 +810,27 @@ export default function TeraboxVideoPlayer() {
 
                   {showSettingsMenu && (
                     <div className="speed-popup-menu">
-                      <div className="speed-popup-title">Speed</div>
+                      {hasHlsSupport && currentSurl && (
+                        <>
+                          <div className="speed-popup-title">Quality</div>
+                          {([
+                            { id: '720', label: '720p HD' },
+                            { id: '480', label: '480p Fast' },
+                            { id: '360', label: '360p Lite' },
+                            { id: 'original', label: 'Original MP4' },
+                          ] as Array<{ id: QualityOption; label: string }>).map(q => (
+                            <button
+                              key={q.id}
+                              type="button"
+                              onClick={() => handleQualityChange(q.id)}
+                              className={`speed-popup-item ${selectedQuality === q.id ? 'active' : ''}`}
+                            >
+                              {q.label} {selectedQuality === q.id && '✓'}
+                            </button>
+                          ))}
+                        </>
+                      )}
+                      <div className="speed-popup-title" style={hasHlsSupport && currentSurl ? { marginTop: '6px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '6px' } : undefined}>Speed</div>
                       {[0.5, 1, 1.25, 1.5, 2].map(s => (
                         <button
                           key={s}
@@ -771,9 +901,16 @@ export default function TeraboxVideoPlayer() {
                 if (inputUrl.trim()) {
                   startPlayback(inputUrl);
                 } else if (currentSurl) {
-                  const cleanGateway = gatewayUrl.replace(/\/$/, '');
-                  const apiBase = cleanGateway ? `${cleanGateway}/api/terabox.php` : '/api/terabox.php';
-                  attachAndPlayStream(`${apiBase}?mode=stream&surl=${encodeURIComponent(currentSurl)}&t=${Date.now()}`);
+                  const apiBase = getApiBase();
+                  const directStreamUrl = `${apiBase}?mode=stream&surl=${encodeURIComponent(currentSurl)}&t=${Date.now()}`;
+                  if (hasHlsSupport && selectedQuality !== 'original') {
+                    attachAndPlayStream(`${apiBase}?mode=m3u8&surl=${encodeURIComponent(currentSurl)}&q=${selectedQuality}&t=${Date.now()}`, {
+                      forceHls: true,
+                      fallbackMp4Url: directStreamUrl,
+                    });
+                  } else {
+                    attachAndPlayStream(directStreamUrl);
+                  }
                 }
               }}
               disabled={isLoading || (!inputUrl.trim() && !currentSurl)}
