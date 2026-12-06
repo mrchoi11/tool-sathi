@@ -10,7 +10,7 @@ export default function AboutPage() {
   );
 
   return (
-    <div className="container" style={{ padding: 'var(--space-2xl) var(--space-md) var(--space-4xl)', maxWidth: '920px', position: 'relative', zIndex: 1 }}>
+    <div className="container" style={{ padding: '0.65rem var(--space-md) var(--space-4xl)', maxWidth: '920px', position: 'relative', zIndex: 1 }}>
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <Link to="/">Home</Link>
         <ChevronRight size={14} />

@@ -31,7 +31,7 @@ export default function SitemapPage() {
   ];
 
   return (
-    <div style={{ padding: 'var(--space-xl) 0 var(--space-4xl)', minHeight: '80vh', position: 'relative', zIndex: 1 }}>
+    <div style={{ padding: '0.65rem 0 var(--space-4xl)', minHeight: '80vh', position: 'relative', zIndex: 1 }}>
       <div className="container" style={{ maxWidth: '960px' }}>
         <nav className="breadcrumb" aria-label="Breadcrumb">
           <Link to="/">Home</Link>

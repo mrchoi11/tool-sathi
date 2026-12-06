@@ -352,7 +352,7 @@ export default function TeraboxVideoPlayer() {
         }
       };
     } else {
-      playNative(fallbackMp4Url || streamUrl, 1, startTimeoutMs);
+      playNative(fallbackMp4Url || streamUrl, fallbackHlsUrl ? 0 : 1, startTimeoutMs);
     }
   }, [volume, playbackSpeed]);
 
@@ -417,7 +417,6 @@ export default function TeraboxVideoPlayer() {
       const hlsAvailable = Boolean(fileData.hasHls);
       const qualities: string[] = Array.isArray(fileData.availableQualities) ? fileData.availableQualities : [];
       const hasDirect = Boolean(fileData.hasDirectStream || fileData.dlink);
-      const hasHdOrSdHls = qualities.some(q => ['1080', '720', '480'].includes(q));
       const bestDefault: QualityOption = fileData.defaultQuality && ['1080', '720', '480', '360', 'original'].includes(fileData.defaultQuality)
         ? fileData.defaultQuality
         : (hlsAvailable ? (qualities[0] as QualityOption || '480') : 'original');
@@ -440,19 +439,10 @@ export default function TeraboxVideoPlayer() {
       const directStreamUrl = `${apiBase}?mode=stream&surl=${encodeURIComponent(resolvedSurl)}`;
       setPlayerVisible(true);
 
-      // Prefer Original HD first with a 5.5s fast-start guard when HLS only offers 360p
-      if (hlsAvailable && !hasHdOrSdHls && hasDirect) {
-        const fallback360 = `${apiBase}?mode=m3u8&surl=${encodeURIComponent(resolvedSurl)}&q=${qualities[0] || '360'}`;
-        setSelectedQuality('original');
-        setStatusText('Starting Original HD stream...');
-        attachAndPlayStream(directStreamUrl, {
-          forceHls: false,
-          fallbackHlsUrl: fallback360,
-          startTimeoutMs: 5500,
-        });
-      } else if (hlsAvailable && bestDefault !== 'original') {
+      // Always start immediately in highest available HLS quality for 1-3s startup (no MP4 stall)
+      if (hlsAvailable && bestDefault !== 'original') {
         setSelectedQuality(bestDefault);
-        setStatusText(`Starting ${bestDefault}p HD stream...`);
+        setStatusText(`Starting ${bestDefault}p stream...`);
         const hlsEndpoint = `${apiBase}?mode=m3u8&surl=${encodeURIComponent(resolvedSurl)}&q=${bestDefault}`;
         attachAndPlayStream(hlsEndpoint, { forceHls: true, fallbackMp4Url: directStreamUrl });
       } else {
@@ -476,6 +466,7 @@ export default function TeraboxVideoPlayer() {
   const handleQualityChange = (q: QualityOption) => {
     setSelectedQuality(q);
     setShowSettingsMenu(false);
+    setControlsVisible(true);
     if (!currentSurl) return;
     const resumeAt = videoRef.current?.currentTime || 0;
     const apiBase = getApiBase();
@@ -489,10 +480,11 @@ export default function TeraboxVideoPlayer() {
       const fallbackHls = hasHlsSupport
         ? `${apiBase}?mode=m3u8&surl=${encodeURIComponent(currentSurl)}&q=${availableQualities[0] || '360'}`
         : undefined;
-      setStatusText('Switching to Original HD MP4...');
+      setStatusText('Loading Original HD MP4...');
       attachAndPlayStream(directStreamUrl, {
         forceHls: false,
         fallbackHlsUrl: fallbackHls,
+        startTimeoutMs: fallbackHls ? 9000 : 0,
         resumeAt,
       });
     }
@@ -530,34 +522,55 @@ export default function TeraboxVideoPlayer() {
   };
 
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isPseudoFullscreen, setIsPseudoFullscreen] = useState<boolean>(false);
   const [controlsVisible, setControlsVisible] = useState<boolean>(true);
   const [playerVisible, setPlayerVisible] = useState<boolean>(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
   const hideControlsTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Auto-hides quickly after inactivity (1.5s), tap reveals or hides
+  // Auto-hides quickly after inactivity (2.2s), keeps visible when loading or popup open
   const resetControlsTimeout = useCallback(() => {
     setControlsVisible(true);
     if (hideControlsTimerRef.current) {
       clearTimeout(hideControlsTimerRef.current);
     }
-    if (isPlaying) {
+    if (isPlaying && !isLoading && !showSettingsMenu) {
       hideControlsTimerRef.current = setTimeout(() => {
         setControlsVisible(false);
-      }, 1500); // Quick 1.5s idle then hides in 0.1s
+      }, 2200);
     }
-  }, [isPlaying]);
+  }, [isPlaying, isLoading, showSettingsMenu]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
       const isFull = !!(document.fullscreenElement || (document as any).webkitFullscreenElement);
       setIsFullscreen(isFull);
     };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsPseudoFullscreen(false);
+      }
+    };
+    const vid = videoRef.current;
+    const onWebkitBegin = () => setIsFullscreen(true);
+    const onWebkitEnd = () => setIsFullscreen(false);
+
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    document.addEventListener('keydown', handleEsc);
+    if (vid) {
+      vid.addEventListener('webkitbeginfullscreen', onWebkitBegin);
+      vid.addEventListener('webkitendfullscreen', onWebkitEnd);
+    }
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('keydown', handleEsc);
+      if (vid) {
+        vid.removeEventListener('webkitbeginfullscreen', onWebkitBegin);
+        vid.removeEventListener('webkitendfullscreen', onWebkitEnd);
+      }
+      document.body.style.overflow = '';
       if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current);
       if (nativeTimeoutRef.current !== null) window.clearTimeout(nativeTimeoutRef.current);
       if (hlsRef.current) {
@@ -566,6 +579,10 @@ export default function TeraboxVideoPlayer() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    document.body.style.overflow = isPseudoFullscreen ? 'hidden' : '';
+  }, [isPseudoFullscreen]);
 
   const displayedQualityOptions = QUALITY_OPTIONS.filter(q => {
     if (q.id === 'original') {
@@ -577,52 +594,74 @@ export default function TeraboxVideoPlayer() {
 
   useEffect(() => {
     resetControlsTimeout();
-  }, [isPlaying, resetControlsTimeout]);
+  }, [isPlaying, isLoading, showSettingsMenu, resetControlsTimeout]);
 
-  const toggleFullscreen = () => {
+  const toggleFullscreen = (e?: React.MouseEvent | React.TouchEvent) => {
+    e?.stopPropagation();
     const container = playerContainerRef.current;
     const video = videoRef.current;
     if (!container) return;
 
-    if (document.fullscreenElement || (document as any).webkitFullscreenElement) {
+    const nativeFull = !!(document.fullscreenElement || (document as any).webkitFullscreenElement);
+    if (nativeFull) {
       if (document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
+        document.exitFullscreen().catch(() => setIsPseudoFullscreen(false));
       } else if ((document as any).webkitExitFullscreen) {
         (document as any).webkitExitFullscreen();
       }
-    } else {
-      const req = container.requestFullscreen ||
-        (container as any).webkitRequestFullscreen ||
-        (container as any).mozRequestFullScreen ||
-        (container as any).msRequestFullscreen;
+      setIsPseudoFullscreen(false);
+      return;
+    }
 
-      if (req) {
-        req.call(container).catch(() => {
-          if (video && (video as any).webkitEnterFullscreen) {
-            (video as any).webkitEnterFullscreen();
-          }
-        });
-      } else if (video && (video as any).webkitEnterFullscreen) {
-        (video as any).webkitEnterFullscreen();
+    if (isPseudoFullscreen) {
+      setIsPseudoFullscreen(false);
+      return;
+    }
+
+    const req = container.requestFullscreen ||
+      (container as any).webkitRequestFullscreen ||
+      (container as any).mozRequestFullScreen ||
+      (container as any).msRequestFullscreen;
+
+    if (req && document.fullscreenEnabled !== false) {
+      try {
+        const res = req.call(container);
+        if (res && typeof res.catch === 'function') {
+          res.catch(() => {
+            setIsPseudoFullscreen(true);
+          });
+        }
+      } catch {
+        setIsPseudoFullscreen(true);
       }
+    } else if (video && typeof (video as any).webkitEnterFullscreen === 'function') {
+      try {
+        (video as any).webkitEnterFullscreen();
+      } catch {
+        setIsPseudoFullscreen(true);
+      }
+    } else {
+      setIsPseudoFullscreen(true);
     }
   };
+
+  const fullActive = isFullscreen || isPseudoFullscreen;
 
   return (
     <div className="tool-container" style={{ maxWidth: '860px', margin: '0 auto' }}>
       {/* Video Player Display — only shown after link is submitted */}
       <div
-        className={`player-wrapper player-reveal ${playerVisible ? 'player-reveal--visible' : ''}`}
+        className={`player-wrapper player-reveal ${playerVisible ? 'player-reveal--visible' : ''} ${isPseudoFullscreen ? 'is-pseudo-fullscreen' : ''}`}
         style={{ display: playerVisible ? undefined : 'none' }}
       >
         <div
           ref={playerContainerRef}
-          className={`video-player-frame aspect-16-9 ${isFullscreen ? 'is-fullscreen' : ''} ${!controlsVisible && isPlaying ? 'controls-hidden' : ''}`}
+          className={`video-player-frame aspect-16-9 ${fullActive ? 'is-fullscreen' : ''} ${isPseudoFullscreen ? 'is-pseudo-fullscreen' : ''} ${!controlsVisible && isPlaying && !isLoading && !showSettingsMenu ? 'controls-hidden' : ''}`}
           onMouseMove={resetControlsTimeout}
           onMouseEnter={resetControlsTimeout}
           onTouchStart={resetControlsTimeout}
           onDoubleClick={toggleFullscreen}
-          onMouseLeave={() => { if (isPlaying) setControlsVisible(false); }}
+          onMouseLeave={() => { if (isPlaying && !isLoading && !showSettingsMenu) setControlsVisible(false); }}
           style={{ position: 'relative', background: '#07070a', overflow: 'hidden' }}
         >
           <video
@@ -672,12 +711,12 @@ export default function TeraboxVideoPlayer() {
             </div>
           )}
 
-          {/* Cute Character Loading Animation Overlay */}
+          {/* Cute Character Loading Animation Overlay (controls stay accessible above) */}
           {isLoading && (
             <div style={{
-              position: 'absolute', inset: 0, background: 'rgba(10, 11, 18, 0.94)',
+              position: 'absolute', inset: 0, background: 'rgba(10, 11, 18, 0.88)',
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              zIndex: 10
+              zIndex: 10, pointerEvents: 'none', paddingBottom: '48px'
             }}>
               <style>{`
                 @keyframes cuteFloat {
@@ -920,7 +959,7 @@ export default function TeraboxVideoPlayer() {
                       title="Change Video Quality"
                       aria-label="Change Video Quality"
                     >
-                      {selectedQuality === 'original' ? 'Original HD' : `${selectedQuality}p`}
+                      {selectedQuality === 'original' ? 'HD' : `${selectedQuality}p`}
                     </button>
                   )}
                   <button
@@ -930,7 +969,7 @@ export default function TeraboxVideoPlayer() {
                     title="Quality & Speed"
                     aria-label="Quality & Speed"
                   >
-                    <Settings size={16} />
+                    <Settings size={15} />
                   </button>
 
                   {showSettingsMenu && (
@@ -973,10 +1012,10 @@ export default function TeraboxVideoPlayer() {
                   type="button"
                   onClick={toggleFullscreen}
                   className="white-ctrl-btn"
-                  title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-                  aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                  title={fullActive ? 'Exit Fullscreen' : 'Fullscreen'}
+                  aria-label={fullActive ? 'Exit Fullscreen' : 'Fullscreen'}
                 >
-                  {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
+                  {fullActive ? <Minimize size={15} /> : <Maximize size={15} />}
                 </button>
               </div>
             </div>

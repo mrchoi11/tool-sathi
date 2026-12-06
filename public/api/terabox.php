@@ -702,19 +702,19 @@ function streamProxyUrl(string $targetUrl, string $cookieStr, int $knownTotalSiz
     $rangeHeader = $_SERVER['HTTP_RANGE'] ?? null;
 
     // Adaptive Range chunk cap so browsers never stall downloading giant chunks before playback starts:
-    // - Initial probe (bytes=0-): 1.5 MB -> starts in ~1-2s, triggers moov seek fast if moov is at EOF
-    // - Tail seek (>90% of file): 2 MB -> quickly reads trailing moov atom
-    // - Mid-stream playback: 3 MB -> avoids upstream timeouts & keeps buffering snappy
+    // - Initial probe (bytes=0-): 512 KB -> parses ftyp/moov header fast
+    // - Tail seek (>85% of file): 1 MB -> quickly reads trailing moov atom
+    // - Mid-stream playback: 2 MB -> avoids upstream throttling & keeps buffering snappy
     if ($capOpenRange && $rangeHeader && $knownTotalSize > 4 * 1024 * 1024) {
         if (preg_match('/^bytes=(\d+)-(\d*)$/i', trim($rangeHeader), $rm)) {
             $start = (int)$rm[1];
             $reqEnd = $rm[2] !== '' ? (int)$rm[2] : null;
             if ($start === 0) {
-                $chunkCap = 1024 * 1024; // 1 MB fast header probe
-            } elseif ($start > (int)($knownTotalSize * 0.90)) {
-                $chunkCap = 2 * 1024 * 1024; // 2 MB trailing moov read
+                $chunkCap = 512 * 1024; // 512 KB fast header probe
+            } elseif ($start > (int)($knownTotalSize * 0.85)) {
+                $chunkCap = 1024 * 1024; // 1 MB trailing moov read
             } else {
-                $chunkCap = 4 * 1024 * 1024; // 4 MB continuous playback chunk
+                $chunkCap = 2 * 1024 * 1024; // 2 MB continuous playback chunk
             }
             if ($reqEnd === null || ($reqEnd - $start + 1) > $chunkCap) {
                 $cappedEnd = min($knownTotalSize - 1, $start + $chunkCap - 1);
@@ -748,9 +748,9 @@ function streamProxyUrl(string $targetUrl, string $cookieStr, int $knownTotalSiz
         CURLOPT_TIMEOUT => 0,
         CURLOPT_BUFFERSIZE => 131072,
         CURLOPT_TCP_NODELAY => true,
-        CURLOPT_CONNECTTIMEOUT => 6,
+        CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_LOW_SPEED_LIMIT => 1024,
-        CURLOPT_LOW_SPEED_TIME => 15,
+        CURLOPT_LOW_SPEED_TIME => 10,
         CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
         CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
         CURLOPT_HTTPHEADER => $headers,

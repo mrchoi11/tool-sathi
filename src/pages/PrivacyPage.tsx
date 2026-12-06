@@ -10,7 +10,7 @@ export default function PrivacyPage() {
   );
 
   return (
-    <div className="container" style={{ padding: 'var(--space-xl) var(--space-md) var(--space-4xl)', maxWidth: '840px', position: 'relative', zIndex: 1 }}>
+    <div className="container" style={{ padding: '0.65rem var(--space-md) var(--space-4xl)', maxWidth: '840px', position: 'relative', zIndex: 1 }}>
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <Link to="/">Home</Link>
         <ChevronRight size={14} />
