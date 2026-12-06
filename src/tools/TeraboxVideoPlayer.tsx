@@ -23,7 +23,15 @@ interface GatewayResolveData {
   hasDirectStream?: boolean;
 }
 
-type QualityOption = '720' | '480' | '360' | 'original';
+type QualityOption = '1080' | '720' | '480' | '360' | 'original';
+
+const QUALITY_OPTIONS: Array<{ id: QualityOption; label: string; shortLabel: string }> = [
+  { id: 'original', label: 'Original HD (MP4)', shortLabel: 'Original HD' },
+  { id: '1080', label: '1080p Full HD', shortLabel: '1080p' },
+  { id: '720', label: '720p HD', shortLabel: '720p' },
+  { id: '480', label: '480p Fast', shortLabel: '480p' },
+  { id: '360', label: '360p Lite', shortLabel: '360p' },
+];
 
 export default function TeraboxVideoPlayer() {
   const [inputUrl, setInputUrl] = useState<string>('');
@@ -49,7 +57,7 @@ export default function TeraboxVideoPlayer() {
   const [volume] = useState<number>(0.9);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
-  const [selectedQuality, setSelectedQuality] = useState<QualityOption>('480');
+  const [selectedQuality, setSelectedQuality] = useState<QualityOption>('720');
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
   const [hasHlsSupport, setHasHlsSupport] = useState<boolean>(false);
 
@@ -58,6 +66,7 @@ export default function TeraboxVideoPlayer() {
   const hlsRef = useRef<Hls | null>(null);
   const lastTimeUpdateRef = useRef<number>(0);
   const playAttemptIdRef = useRef<number>(0);
+  const nativeTimeoutRef = useRef<number | null>(null);
 
   // Load saved gateway URL on mount
   useEffect(() => {
@@ -126,7 +135,13 @@ export default function TeraboxVideoPlayer() {
 
   const attachAndPlayStream = useCallback((
     streamUrl: string,
-    options?: { forceHls?: boolean; fallbackMp4Url?: string; resumeAt?: number }
+    options?: {
+      forceHls?: boolean;
+      fallbackMp4Url?: string;
+      fallbackHlsUrl?: string;
+      startTimeoutMs?: number;
+      resumeAt?: number;
+    }
   ) => {
     const video = videoRef.current;
     if (!video) return;
@@ -134,7 +149,14 @@ export default function TeraboxVideoPlayer() {
     const attemptId = ++playAttemptIdRef.current;
     const forceHls = options?.forceHls ?? false;
     const fallbackMp4Url = options?.fallbackMp4Url;
+    const fallbackHlsUrl = options?.fallbackHlsUrl;
+    const startTimeoutMs = options?.startTimeoutMs ?? 0;
     const resumeAt = options?.resumeAt ?? 0;
+
+    if (nativeTimeoutRef.current !== null) {
+      window.clearTimeout(nativeTimeoutRef.current);
+      nativeTimeoutRef.current = null;
+    }
 
     if (hlsRef.current) {
       hlsRef.current.destroy();
@@ -146,8 +168,13 @@ export default function TeraboxVideoPlayer() {
 
     const isExplicitHls = forceHls || streamUrl.includes('.m3u8') || streamUrl.includes('mode=m3u8');
 
-    const playNative = (nativeUrl: string, retriesLeft = 1) => {
+    const playNative = (nativeUrl: string, retriesLeft = 1, timeoutMs = 0) => {
       if (attemptId !== playAttemptIdRef.current) return;
+
+      if (nativeTimeoutRef.current !== null) {
+        window.clearTimeout(nativeTimeoutRef.current);
+        nativeTimeoutRef.current = null;
+      }
 
       if (hlsRef.current) {
         hlsRef.current.destroy();
@@ -163,9 +190,17 @@ export default function TeraboxVideoPlayer() {
       video.load();
 
       let started = false;
+      const clearNativeTimeout = () => {
+        if (nativeTimeoutRef.current !== null) {
+          window.clearTimeout(nativeTimeoutRef.current);
+          nativeTimeoutRef.current = null;
+        }
+      };
+
       const startPlaybackNow = () => {
         if (started || attemptId !== playAttemptIdRef.current) return;
         started = true;
+        clearNativeTimeout();
         if (resumeAt > 0 && isFinite(video.duration) && resumeAt < video.duration) {
           video.currentTime = resumeAt;
         }
@@ -186,15 +221,45 @@ export default function TeraboxVideoPlayer() {
       video.addEventListener('loadeddata', onCanPlay);
       video.addEventListener('canplay', onCanPlay);
 
+      if (timeoutMs > 0 && fallbackHlsUrl) {
+        nativeTimeoutRef.current = window.setTimeout(() => {
+          if (started || attemptId !== playAttemptIdRef.current) return;
+          video.removeEventListener('canplay', onCanPlay);
+          video.removeEventListener('loadeddata', onCanPlay);
+          video.onerror = null;
+          video.pause();
+          video.removeAttribute('src');
+          video.load();
+          setSelectedQuality('360');
+          setStatusText('Direct HD slow, switching to 360p fast stream...');
+          attachAndPlayStream(fallbackHlsUrl, {
+            forceHls: true,
+            fallbackMp4Url: nativeUrl,
+            resumeAt,
+          });
+        }, timeoutMs);
+      }
+
       video.onerror = () => {
         if (attemptId !== playAttemptIdRef.current) return;
+        clearNativeTimeout();
         const err = video.error;
         if (err && err.code === 1) return;
 
         if (retriesLeft > 0) {
           const sep = nativeUrl.includes('?') ? '&' : '?';
           setStatusText('Reconnecting stream...');
-          playNative(`${nativeUrl}${sep}r=${Date.now()}`, retriesLeft - 1);
+          playNative(`${nativeUrl}${sep}r=${Date.now()}`, retriesLeft - 1, 0);
+          return;
+        }
+
+        if (fallbackHlsUrl) {
+          setSelectedQuality('360');
+          setStatusText('Switching to fast stream...');
+          attachAndPlayStream(fallbackHlsUrl, {
+            forceHls: true,
+            resumeAt,
+          });
           return;
         }
 
@@ -214,7 +279,8 @@ export default function TeraboxVideoPlayer() {
         maxMaxBufferLength: 25,
         maxBufferSize: 20 * 1000 * 1000,
         startLevel: -1,
-        abrEwmaDefaultEstimate: 1000000,
+        capLevelToPlayerSize: false,
+        abrEwmaDefaultEstimate: 5000000,
         fragLoadingTimeOut: 12000,
         fragLoadingMaxRetry: 3,
         manifestLoadingTimeOut: 10000,
@@ -286,7 +352,7 @@ export default function TeraboxVideoPlayer() {
         }
       };
     } else {
-      playNative(fallbackMp4Url || streamUrl);
+      playNative(fallbackMp4Url || streamUrl, 1, startTimeoutMs);
     }
   }, [volume, playbackSpeed]);
 
@@ -350,7 +416,9 @@ export default function TeraboxVideoPlayer() {
 
       const hlsAvailable = Boolean(fileData.hasHls);
       const qualities: string[] = Array.isArray(fileData.availableQualities) ? fileData.availableQualities : [];
-      const bestDefault: QualityOption = fileData.defaultQuality && ['720', '480', '360', 'original'].includes(fileData.defaultQuality)
+      const hasDirect = Boolean(fileData.hasDirectStream || fileData.dlink);
+      const hasHdOrSdHls = qualities.some(q => ['1080', '720', '480'].includes(q));
+      const bestDefault: QualityOption = fileData.defaultQuality && ['1080', '720', '480', '360', 'original'].includes(fileData.defaultQuality)
         ? fileData.defaultQuality
         : (hlsAvailable ? (qualities[0] as QualityOption || '480') : 'original');
 
@@ -366,19 +434,30 @@ export default function TeraboxVideoPlayer() {
         hasHls: hlsAvailable,
         availableQualities: qualities,
         defaultQuality: bestDefault,
-        hasDirectStream: Boolean(fileData.hasDirectStream || fileData.dlink),
+        hasDirectStream: hasDirect,
       });
 
       const directStreamUrl = `${apiBase}?mode=stream&surl=${encodeURIComponent(resolvedSurl)}`;
-      setSelectedQuality(bestDefault);
-
       setPlayerVisible(true);
-      if (hlsAvailable && bestDefault !== 'original') {
-        setStatusText(`Starting ${bestDefault}p fast stream...`);
+
+      // Prefer Original HD first with a 5.5s fast-start guard when HLS only offers 360p
+      if (hlsAvailable && !hasHdOrSdHls && hasDirect) {
+        const fallback360 = `${apiBase}?mode=m3u8&surl=${encodeURIComponent(resolvedSurl)}&q=${qualities[0] || '360'}`;
+        setSelectedQuality('original');
+        setStatusText('Starting Original HD stream...');
+        attachAndPlayStream(directStreamUrl, {
+          forceHls: false,
+          fallbackHlsUrl: fallback360,
+          startTimeoutMs: 5500,
+        });
+      } else if (hlsAvailable && bestDefault !== 'original') {
+        setSelectedQuality(bestDefault);
+        setStatusText(`Starting ${bestDefault}p HD stream...`);
         const hlsEndpoint = `${apiBase}?mode=m3u8&surl=${encodeURIComponent(resolvedSurl)}&q=${bestDefault}`;
         attachAndPlayStream(hlsEndpoint, { forceHls: true, fallbackMp4Url: directStreamUrl });
       } else {
-        setStatusText('Starting stream...');
+        setSelectedQuality('original');
+        setStatusText('Starting Original HD stream...');
         attachAndPlayStream(directStreamUrl, { forceHls: false });
       }
 
@@ -407,8 +486,15 @@ export default function TeraboxVideoPlayer() {
       const hlsEndpoint = `${apiBase}?mode=m3u8&surl=${encodeURIComponent(currentSurl)}&q=${q}`;
       attachAndPlayStream(hlsEndpoint, { forceHls: true, fallbackMp4Url: directStreamUrl, resumeAt });
     } else {
-      setStatusText('Switching to Original MP4...');
-      attachAndPlayStream(directStreamUrl, { forceHls: false, resumeAt });
+      const fallbackHls = hasHlsSupport
+        ? `${apiBase}?mode=m3u8&surl=${encodeURIComponent(currentSurl)}&q=${availableQualities[0] || '360'}`
+        : undefined;
+      setStatusText('Switching to Original HD MP4...');
+      attachAndPlayStream(directStreamUrl, {
+        forceHls: false,
+        fallbackHlsUrl: fallbackHls,
+        resumeAt,
+      });
     }
   };
 
@@ -473,8 +559,21 @@ export default function TeraboxVideoPlayer() {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
       if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current);
+      if (nativeTimeoutRef.current !== null) window.clearTimeout(nativeTimeoutRef.current);
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
+      }
     };
   }, []);
+
+  const displayedQualityOptions = QUALITY_OPTIONS.filter(q => {
+    if (q.id === 'original') {
+      return Boolean(metadata?.hasDirectStream || metadata?.dlink || currentSurl);
+    }
+    if (!hasHlsSupport) return false;
+    return availableQualities.length === 0 || availableQualities.includes(q.id);
+  });
 
   useEffect(() => {
     resetControlsTimeout();
@@ -811,31 +910,35 @@ export default function TeraboxVideoPlayer() {
                   {isMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}
                 </button>
 
-                {/* Settings (Speed Menu) */}
-                <div style={{ position: 'relative' }}>
+                {/* Quick Quality Pill & Settings Menu */}
+                <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  {currentSurl && displayedQualityOptions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowSettingsMenu(prev => !prev)}
+                      className="white-quality-badge-btn"
+                      title="Change Video Quality"
+                      aria-label="Change Video Quality"
+                    >
+                      {selectedQuality === 'original' ? 'Original HD' : `${selectedQuality}p`}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setShowSettingsMenu(prev => !prev)}
                     className="white-ctrl-btn"
-                    title="Playback Speed"
-                    aria-label="Playback Speed"
+                    title="Quality & Speed"
+                    aria-label="Quality & Speed"
                   >
                     <Settings size={16} />
                   </button>
 
                   {showSettingsMenu && (
                     <div className="speed-popup-menu">
-                      {hasHlsSupport && currentSurl && (
+                      {currentSurl && displayedQualityOptions.length > 0 && (
                         <>
                           <div className="speed-popup-title">Quality</div>
-                          {([
-                            { id: '720', label: '720p HD' },
-                            { id: '480', label: '480p Fast' },
-                            { id: '360', label: '360p Lite' },
-                            { id: 'original', label: 'Original MP4' },
-                          ] as Array<{ id: QualityOption; label: string }>)
-                            .filter(q => q.id === 'original' || availableQualities.length === 0 || availableQualities.includes(q.id))
-                            .map(q => (
+                          {displayedQualityOptions.map(q => (
                             <button
                               key={q.id}
                               type="button"
@@ -847,7 +950,7 @@ export default function TeraboxVideoPlayer() {
                           ))}
                         </>
                       )}
-                      <div className="speed-popup-title" style={hasHlsSupport && currentSurl ? { marginTop: '6px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '6px' } : undefined}>Speed</div>
+                      <div className="speed-popup-title" style={currentSurl && displayedQualityOptions.length > 0 ? { marginTop: '6px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '6px' } : undefined}>Speed</div>
                       {[0.5, 1, 1.25, 1.5, 2].map(s => (
                         <button
                           key={s}
@@ -994,6 +1097,21 @@ export default function TeraboxVideoPlayer() {
                 <span style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
                   Size: <strong>{formatBytes(metadata.size)}</strong>
                 </span>
+              )}
+              {currentSurl && displayedQualityOptions.length > 0 && (
+                <div className="vp-quality-bar" aria-label="Video Quality Selector">
+                  <span className="vp-quality-label">Quality:</span>
+                  {displayedQualityOptions.map(q => (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => handleQualityChange(q.id)}
+                      className={`vp-quality-chip ${selectedQuality === q.id ? 'active' : ''}`}
+                    >
+                      {q.shortLabel}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
 

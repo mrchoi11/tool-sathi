@@ -446,9 +446,10 @@ function probeHlsQualitiesParallel(string $host, array $meta, string $surl, stri
     global $DESKTOP_UA;
 
     $types = [
-        '480' => 'M3U8_AUTO_480',
-        '360' => 'M3U8_AUTO_360',
-        '720' => 'M3U8_AUTO_720',
+        '1080' => 'M3U8_AUTO_1080',
+        '720'  => 'M3U8_AUTO_720',
+        '480'  => 'M3U8_AUTO_480',
+        '360'  => 'M3U8_AUTO_360',
     ];
 
     $mh = curl_multi_init();
@@ -460,7 +461,7 @@ function probeHlsQualitiesParallel(string $host, array $meta, string $surl, stri
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 5,
-            CURLOPT_TIMEOUT => 4,
+            CURLOPT_TIMEOUT => 6,
             CURLOPT_CONNECTTIMEOUT => 3,
             CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
@@ -500,6 +501,8 @@ function probeHlsQualitiesParallel(string $host, array $meta, string $surl, stri
     }
     curl_multi_close($mh);
 
+    // Order strictly high -> low resolution
+    usort($available, fn($a, $b) => (int)$b <=> (int)$a);
     return $available;
 }
 
@@ -508,7 +511,7 @@ function probeHlsQualitiesParallel(string $host, array $meta, string $surl, stri
 function resolveTeraBox(array $keys, string $ndus, string $cookieStr, string $pwd = '', bool $forceRefresh = false): array {
     global $DESKTOP_UA, $API_HOSTS;
 
-    $cacheKey = 'resolve|' . $keys['with1'] . '|' . $pwd . '|v5';
+    $cacheKey = 'resolve|' . $keys['with1'] . '|' . $pwd . '|v6';
     if (!$forceRefresh) {
         $cached = cacheGet($cacheKey);
         if ($cached && (!empty($cached['dlink']) || !empty($cached['hasHls']))) {
@@ -603,10 +606,16 @@ function resolveTeraBox(array $keys, string $ndus, string $cookieStr, string $pw
     }
 
     $hasHls = !empty($availableQualities);
-    // Prefer 720p if ready, else 480p (fastest reliable start on 1.5GB+), else 360p
-    $defaultQuality = in_array('720', $availableQualities, true)
-        ? '720'
-        : (in_array('480', $availableQualities, true) ? '480' : ($availableQualities[0] ?? 'original'));
+    // Prefer 720p/1080p HD HLS if available; else 480p; else 360p (frontend can also fast-race Original HD MP4)
+    if (in_array('720', $availableQualities, true)) {
+        $defaultQuality = '720';
+    } elseif (in_array('1080', $availableQualities, true)) {
+        $defaultQuality = '1080';
+    } elseif (in_array('480', $availableQualities, true)) {
+        $defaultQuality = '480';
+    } else {
+        $defaultQuality = $availableQualities[0] ?? 'original';
+    }
 
     $result = [
         'file_name'          => $file['server_filename'] ?? 'video.mp4',
@@ -696,16 +705,16 @@ function streamProxyUrl(string $targetUrl, string $cookieStr, int $knownTotalSiz
     // - Initial probe (bytes=0-): 1.5 MB -> starts in ~1-2s, triggers moov seek fast if moov is at EOF
     // - Tail seek (>90% of file): 2 MB -> quickly reads trailing moov atom
     // - Mid-stream playback: 3 MB -> avoids upstream timeouts & keeps buffering snappy
-    if ($capOpenRange && $rangeHeader && $knownTotalSize > 6 * 1024 * 1024) {
+    if ($capOpenRange && $rangeHeader && $knownTotalSize > 4 * 1024 * 1024) {
         if (preg_match('/^bytes=(\d+)-(\d*)$/i', trim($rangeHeader), $rm)) {
             $start = (int)$rm[1];
             $reqEnd = $rm[2] !== '' ? (int)$rm[2] : null;
             if ($start === 0) {
-                $chunkCap = 1536 * 1024; // 1.5 MB
+                $chunkCap = 1024 * 1024; // 1 MB fast header probe
             } elseif ($start > (int)($knownTotalSize * 0.90)) {
-                $chunkCap = 2 * 1024 * 1024; // 2 MB
+                $chunkCap = 2 * 1024 * 1024; // 2 MB trailing moov read
             } else {
-                $chunkCap = 3 * 1024 * 1024; // 3 MB
+                $chunkCap = 4 * 1024 * 1024; // 4 MB continuous playback chunk
             }
             if ($reqEnd === null || ($reqEnd - $start + 1) > $chunkCap) {
                 $cappedEnd = min($knownTotalSize - 1, $start + $chunkCap - 1);
@@ -860,8 +869,8 @@ if ($mode === 'm3u8_sub') {
 // 2. Primary HLS M3U8 playlist endpoint
 if ($mode === 'm3u8') {
     $rawInput = $_GET['surl'] ?? '';
-    $q = preg_replace('/[^0-9]/', '', $_GET['q'] ?? '480');
-    if (!in_array($q, ['720', '480', '360'], true)) $q = '480';
+    $q = preg_replace('/[^0-9]/', '', $_GET['q'] ?? '720');
+    if (!in_array($q, ['1080', '720', '480', '360'], true)) $q = '720';
     $streamType = 'M3U8_AUTO_' . $q;
 
     $keys = parseSurlKeys($rawInput);
