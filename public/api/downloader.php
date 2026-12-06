@@ -291,6 +291,12 @@ function isHostPublic(string $host): bool {
     return true;
 }
 
+function isPinterestPlatformHost(string $host): bool {
+    $host = strtolower(trim($host));
+    if ($host === 'pin.it') return true;
+    return (bool)preg_match('/^(?:[a-z0-9-]+\.)*pinterest\.(?:com|co\.uk|de|fr|ca|jp|es|it|com\.au|com\.mx|pt|at|ch|nz|cl|ph|dk|se|ie|co\.kr|ru|tw|nl|pl|be|fi|no|com\.br|com\.co|com\.pe)$/i', $host);
+}
+
 function isAllowedDomain($url, $context = 'resolve') {
     $host = strtolower(parse_url($url, PHP_URL_HOST) ?? '');
     if (!$host) return false;
@@ -306,16 +312,20 @@ function isAllowedDomain($url, $context = 'resolve') {
     ];
 
     $cdnDomains = [
-        'pinimg.com', 'i.pinimg.com', 'v.pinimg.com', 'v1.pinimg.com', 'v2.pinimg.com', 's.pinimg.com',
+        'pinimg.com', 'i.pinimg.com', 'v.pinimg.com', 'v1.pinimg.com', 'v2.pinimg.com', 'v3.pinimg.com', 'v4.pinimg.com', 's.pinimg.com',
         'googlevideo.com', 'ytimg.com', 'i.ytimg.com',
         'chocolatemoo53.com', 'jing.rocks', 'nerdvpn.de', 'projectsegfau.lt', 'slipfox.xyz', 'nadeko.net', 'protokolla.fi',
         'cdninstagram.com', 'fbcdn.net'
     ];
 
-    $targetList = ($context === 'stream') ? $cdnDomains : $platformDomains;
-
-    if (!isHostAllowlisted($host, $targetList)) {
-        return false;
+    if ($context === 'stream') {
+        if (!isHostAllowlisted($host, $cdnDomains)) {
+            return false;
+        }
+    } else {
+        if (!isPinterestPlatformHost($host) && !isHostAllowlisted($host, $platformDomains)) {
+            return false;
+        }
     }
 
     if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP)) {
@@ -357,7 +367,7 @@ function resolveLocation(string $currentUrl, string $location): string {
 }
 
 // ==== 4. SAFE MULTI-HOP REDIRECT FETCHER (validates every hop) ====
-function safeFetchUrl($startUrl, $maxHops = 5) {
+function safeFetchUrl($startUrl, $maxHops = 6) {
     $currentUrl = $startUrl;
     $hops = 0;
 
@@ -376,6 +386,9 @@ function safeFetchUrl($startUrl, $maxHops = 5) {
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
         curl_setopt($ch, CURLOPT_HEADER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 6);
+        curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+        curl_setopt($ch, CURLOPT_ENCODING, '');
         applySsl($ch);
         curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36');
         curl_setopt($ch, CURLOPT_HTTPHEADER, [
@@ -548,97 +561,42 @@ if ($action === 'stream' || $action === 'merge_stream') {
     checkRateLimit('api', 15);
 }
 
-// =============================================================================
-// ACTION: MERGE_STREAM (server-side FFmpeg audio + video muxing)
-// =============================================================================
-if ($action === 'merge_stream') {
-    $videoUrl = $_GET['video_url'] ?? $_POST['video_url'] ?? '';
-    $audioUrl = $_GET['audio_url'] ?? $_POST['audio_url'] ?? '';
-    $filename = preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $_GET['filename'] ?? 'protoolbox_hd_video.mp4');
-    if (!str_ends_with(strtolower($filename), '.mp4')) {
-        $filename .= '.mp4';
-    }
-
-    if (empty($videoUrl) || !isAllowedDomain($videoUrl, 'stream')) {
-        http_response_code(400);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['ok' => false, 'error' => ['code' => 'INVALID_VIDEO_URL', 'message' => 'Disallowed or missing video stream URL.']]);
-        exit;
-    }
-
-    $findFfmpeg = function (): ?string {
-        if (!isProcOpenAvailable()) {
-            return null;
-        }
-
-        $candidates = [
-            dirname(__DIR__, 2) . '/ffmpeg_bin/ffmpeg',
-            dirname(__DIR__, 1) . '/bin/ffmpeg',
-            __DIR__ . '/ffmpeg_bin/ffmpeg',
-            '/usr/bin/ffmpeg',
-            '/usr/local/bin/ffmpeg',
-            '/bin/ffmpeg',
-            'ffmpeg'
-        ];
-
-        foreach ($candidates as $bin) {
-            if (str_starts_with($bin, '/') && (!file_exists($bin) || !is_executable($bin))) {
-                continue;
-            }
-            $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-            $p = @proc_open("$bin -version", $descriptors, $pipes);
-            if (is_resource($p)) {
-                fclose($pipes[0]);
-                $ver = stream_get_contents($pipes[1]);
-                fclose($pipes[1]);
-                fclose($pipes[2]);
-                $code = proc_close($p);
-                if ($code === 0 && stripos($ver, 'ffmpeg version') !== false) {
-                    return $bin;
-                }
-            }
-        }
+function findFfmpegBinary(): ?string {
+    if (!isProcOpenAvailable()) {
         return null;
-    };
-
-    $ffmpegBin = $findFfmpeg();
-    if (!$ffmpegBin) {
-        // 501 tells the frontend to run the client-side WebAssembly merge
-        http_response_code(501);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode([
-            'ok' => false,
-            'error' => [
-                'code' => 'SERVER_MERGE_UNAVAILABLE',
-                'message' => 'Server FFmpeg unavailable. Client fallback will process merge.'
-            ]
-        ]);
-        exit;
     }
 
-    @set_time_limit(0);
-    @ignore_user_abort(false);
-    @ini_set('zlib.output_compression', '0');
-    while (ob_get_level() > 0) {
-        @ob_end_clean();
+    $candidates = [
+        dirname(__DIR__, 2) . '/ffmpeg_bin/ffmpeg',
+        dirname(__DIR__, 1) . '/bin/ffmpeg',
+        __DIR__ . '/ffmpeg_bin/ffmpeg',
+        '/usr/bin/ffmpeg',
+        '/usr/local/bin/ffmpeg',
+        '/bin/ffmpeg',
+        'ffmpeg'
+    ];
+
+    foreach ($candidates as $bin) {
+        if (str_starts_with($bin, '/') && (!file_exists($bin) || !is_executable($bin))) {
+            continue;
+        }
+        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $p = @proc_open("$bin -version", $descriptors, $pipes);
+        if (is_resource($p)) {
+            fclose($pipes[0]);
+            $ver = stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            $code = proc_close($p);
+            if ($code === 0 && stripos($ver, 'ffmpeg version') !== false) {
+                return $bin;
+            }
+        }
     }
+    return null;
+}
 
-    $ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36";
-    $binEscaped = escapeshellarg($ffmpegBin);
-    $errFile = tempnam(sys_get_temp_dir(), 'ff_err_');
-
-    $cmd = "$binEscaped -nostdin -reconnect 1 -reconnect_at_eof 1 -reconnect_streamed 1 -reconnect_delay_max 5"
-         . " -headers " . escapeshellarg("User-Agent: $ua\r\n")
-         . " -i " . escapeshellarg($videoUrl);
-
-    if (!empty($audioUrl) && isAllowedDomain($audioUrl, 'stream')) {
-        $cmd .= " -headers " . escapeshellarg("User-Agent: $ua\r\n")
-             . " -i " . escapeshellarg($audioUrl)
-             . " -c:v copy -c:a aac -strict -2 -movflags +faststart+frag_keyframe+empty_moov -f mp4 pipe:1 2>" . escapeshellarg($errFile);
-    } else {
-        $cmd .= " -c:v copy -strict -2 -movflags +faststart+frag_keyframe+empty_moov -f mp4 pipe:1 2>" . escapeshellarg($errFile);
-    }
-
+function streamFfmpegOutput(string $cmd, string $filename, string $errFile, string $failCode = 'MERGE_FAILED'): void {
     $proc = @proc_open($cmd, [
         0 => ['pipe', 'r'],
         1 => ['pipe', 'w'],
@@ -680,7 +638,7 @@ if ($action === 'merge_stream') {
             echo json_encode([
                 'ok' => false,
                 'error' => [
-                    'code' => 'MERGE_FAILED',
+                    'code' => $failCode,
                     'message' => 'Server FFmpeg exited with code ' . $status . ': ' . substr($errContent, -300)
                 ]
             ]);
@@ -690,9 +648,78 @@ if ($action === 'merge_stream') {
         exit;
     }
 
+    @unlink($errFile);
     http_response_code(500);
+    header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['ok' => false, 'error' => ['code' => 'PROC_FAILED', 'message' => 'Could not spawn merge process.']]);
     exit;
+}
+
+// =============================================================================
+// ACTION: MERGE_STREAM (server-side FFmpeg audio + video muxing)
+// =============================================================================
+if ($action === 'merge_stream') {
+    $videoUrl = $_GET['video_url'] ?? $_POST['video_url'] ?? '';
+    $audioUrl = $_GET['audio_url'] ?? $_POST['audio_url'] ?? '';
+    $filename = preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $_GET['filename'] ?? 'protoolbox_hd_video.mp4');
+    if (!str_ends_with(strtolower($filename), '.mp4')) {
+        $filename .= '.mp4';
+    }
+
+    if (empty($videoUrl) || !isAllowedDomain($videoUrl, 'stream')) {
+        http_response_code(400);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'error' => ['code' => 'INVALID_VIDEO_URL', 'message' => 'Disallowed or missing video stream URL.']]);
+        exit;
+    }
+
+    $ffmpegBin = findFfmpegBinary();
+    if (!$ffmpegBin) {
+        // 501 tells the frontend to run the client-side WebAssembly merge
+        http_response_code(501);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok' => false,
+            'error' => [
+                'code' => 'SERVER_MERGE_UNAVAILABLE',
+                'message' => 'Server FFmpeg unavailable. Client fallback will process merge.'
+            ]
+        ]);
+        exit;
+    }
+
+    @set_time_limit(0);
+    @ignore_user_abort(false);
+    @ini_set('zlib.output_compression', '0');
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
+
+    $ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36";
+    $binEscaped = escapeshellarg($ffmpegBin);
+    $errFile = tempnam(sys_get_temp_dir(), 'ff_err_');
+    $isHlsInput = str_contains(strtolower($videoUrl), '.m3u8');
+    $hdrVideo = "User-Agent: $ua\r\n" . (preg_match('/pinimg\.com/i', $videoUrl) ? "Referer: https://www.pinterest.com/\r\n" : '');
+
+    if ($isHlsInput) {
+        $cmd = "$binEscaped -nostdin -headers " . escapeshellarg($hdrVideo)
+             . " -i " . escapeshellarg($videoUrl)
+             . " -c:v copy -c:a copy -bsf:a aac_adtstoasc -movflags +faststart+frag_keyframe+empty_moov -f mp4 pipe:1 2>" . escapeshellarg($errFile);
+    } else {
+        $cmd = "$binEscaped -nostdin -reconnect 1 -reconnect_at_eof 1 -reconnect_streamed 1 -reconnect_delay_max 5"
+             . " -headers " . escapeshellarg($hdrVideo)
+             . " -i " . escapeshellarg($videoUrl);
+
+        if (!empty($audioUrl) && isAllowedDomain($audioUrl, 'stream')) {
+            $cmd .= " -headers " . escapeshellarg("User-Agent: $ua\r\n")
+                 . " -i " . escapeshellarg($audioUrl)
+                 . " -c:v copy -c:a aac -strict -2 -movflags +faststart+frag_keyframe+empty_moov -f mp4 pipe:1 2>" . escapeshellarg($errFile);
+        } else {
+            $cmd .= " -c:v copy -strict -2 -movflags +faststart+frag_keyframe+empty_moov -f mp4 pipe:1 2>" . escapeshellarg($errFile);
+        }
+    }
+
+    streamFfmpegOutput($cmd, $filename, $errFile, 'MERGE_FAILED');
 }
 
 // =============================================================================
@@ -715,6 +742,34 @@ if ($action === 'stream') {
     $filename = preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $_GET['filename'] ?? 'protoolbox_download');
     if (!str_contains($filename, '.')) {
         $filename .= '.jpg';
+    }
+
+    // Remux HLS (.m3u8) streams directly to playable MP4 via server FFmpeg when no raw MP4 exists
+    if (str_contains(strtolower($streamTargetUrl), '.m3u8')) {
+        $ffmpegBin = findFfmpegBinary();
+        if (!$ffmpegBin) {
+            http_response_code(501);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'ok' => false,
+                'error' => ['code' => 'HLS_REMUX_UNAVAILABLE', 'message' => 'This video uses an HLS playlist and server remuxing is unavailable.']
+            ]);
+            exit;
+        }
+        if (!str_ends_with(strtolower($filename), '.mp4')) {
+            $filename = preg_replace('/\.[^.]+$/', '', $filename) . '.mp4';
+        }
+        @ignore_user_abort(false);
+        while (ob_get_level() > 0) {
+            @ob_end_clean();
+        }
+        $ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36";
+        $hdr = "User-Agent: $ua\r\n" . (preg_match('/pinimg\.com/i', $streamTargetUrl) ? "Referer: https://www.pinterest.com/\r\n" : '');
+        $errFile = tempnam(sys_get_temp_dir(), 'ff_hls_');
+        $cmd = escapeshellarg($ffmpegBin) . " -nostdin -headers " . escapeshellarg($hdr)
+             . " -i " . escapeshellarg($streamTargetUrl)
+             . " -c:v copy -c:a copy -bsf:a aac_adtstoasc -movflags +faststart+frag_keyframe+empty_moov -f mp4 pipe:1 2>" . escapeshellarg($errFile);
+        streamFfmpegOutput($cmd, $filename, $errFile, 'STREAM_FAILED');
     }
 
     $isMediaVideo = str_contains($streamTargetUrl, '.mp4')
@@ -770,8 +825,11 @@ function verifyMediaHead(string $url, int $timeout = 4): array {
     curl_setopt($ch, CURLOPT_NOBODY, true);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
     curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
+    curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+    applySsl($ch);
     curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36');
     if (preg_match('/pinimg\.com/i', $url)) {
         curl_setopt($ch, CURLOPT_REFERER, 'https://www.pinterest.com/');
@@ -785,8 +843,11 @@ function verifyMediaHead(string $url, int $timeout = 4): array {
         $ch2 = curl_init($url);
         curl_setopt($ch2, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch2, CURLOPT_TIMEOUT, $timeout);
+        curl_setopt($ch2, CURLOPT_CONNECTTIMEOUT, 3);
         curl_setopt($ch2, CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($ch2, CURLOPT_MAXREDIRS, 3);
+        curl_setopt($ch2, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+        applySsl($ch2);
         curl_setopt($ch2, CURLOPT_RANGE, '0-100');
         curl_setopt($ch2, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36');
         if (preg_match('/pinimg\.com/i', $url)) {
@@ -802,6 +863,228 @@ function verifyMediaHead(string $url, int $timeout = 4): array {
         }
     }
     return ['ok' => ($code >= 200 && $code < 400), 'code' => $code, 'type' => $type];
+}
+
+// Parallel HEAD probe for multiple media URLs via curl_multi
+function verifyMediaHeadBatch(array $urls, int $timeout = 4): array {
+    $urls = array_values(array_unique(array_filter($urls)));
+    $results = [];
+    if (empty($urls)) return $results;
+
+    $mh = curl_multi_init();
+    $handles = [];
+    foreach ($urls as $u) {
+        $ch = curl_init($u);
+        curl_setopt($ch, CURLOPT_NOBODY, true);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
+        curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+        applySsl($ch);
+        curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36');
+        if (preg_match('/pinimg\.com/i', $u)) {
+            curl_setopt($ch, CURLOPT_REFERER, 'https://www.pinterest.com/');
+        }
+        $handles[$u] = $ch;
+        curl_multi_add_handle($mh, $ch);
+    }
+
+    $running = null;
+    do {
+        $status = curl_multi_exec($mh, $running);
+        if ($running && $status === CURLM_OK) {
+            curl_multi_select($mh, 0.2);
+        }
+    } while ($running && $status === CURLM_OK);
+
+    foreach ($handles as $u => $ch) {
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $type = curl_getinfo($ch, CURLINFO_CONTENT_TYPE) ?: '';
+        $size = (int)(curl_getinfo($ch, CURLINFO_CONTENT_LENGTH_DOWNLOAD) ?: 0);
+        $results[$u] = [
+            'ok' => ($code >= 200 && $code < 400),
+            'code' => $code,
+            'type' => $type,
+            'size' => $size,
+        ];
+        curl_multi_remove_handle($mh, $ch);
+        curl_close($ch);
+    }
+    curl_multi_close($mh);
+    return $results;
+}
+
+// Fetch cached anonymous Pinterest web session cookie & call PinResource/get/
+function getPinterestSessionCookies(bool $forceRefresh = false): string {
+    $dir = sys_get_temp_dir() . '/ptb_security';
+    if (!is_dir($dir)) @mkdir($dir, 0700, true);
+    $cacheFile = $dir . '/pin_cookie.json';
+
+    if (!$forceRefresh && file_exists($cacheFile)) {
+        $cached = @json_decode(@file_get_contents($cacheFile), true);
+        if (is_array($cached) && !empty($cached['cookie']) && ($cached['ts'] ?? 0) > (time() - 600)) {
+            return (string)$cached['cookie'];
+        }
+    }
+
+    $ch = curl_init('https://www.pinterest.com/ideas/');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HEADER => true,
+        CURLOPT_NOBODY => true,
+        CURLOPT_TIMEOUT => 6,
+        CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+        CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    ]);
+    applySsl($ch);
+    $raw = curl_exec($ch);
+    curl_close($ch);
+
+    if (!$raw) return '';
+    preg_match_all('/^Set-Cookie:\s*([^;\r\n]+)/mi', $raw, $m);
+    if (empty($m[1])) return '';
+    $cookieStr = implode('; ', array_unique($m[1]));
+    @file_put_contents($cacheFile, json_encode(['cookie' => $cookieStr, 'ts' => time()]), LOCK_EX);
+    return $cookieStr;
+}
+
+function fetchPinterestPinResource(string $pinId, string $pinUrl): ?array {
+    if (!preg_match('/^\d{6,25}$/', $pinId)) return null;
+    $ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+    $dataParam = json_encode(['options' => ['id' => $pinId, 'field_set_key' => 'detailed'], 'context' => new stdClass()]);
+    $apiUrl = 'https://www.pinterest.com/resource/PinResource/get/?source_url='
+        . urlencode('/pin/' . $pinId . '/') . '&data=' . urlencode($dataParam);
+
+    for ($attempt = 0; $attempt < 2; $attempt++) {
+        $cookie = getPinterestSessionCookies($attempt > 0);
+        if (!$cookie) continue;
+
+        $ch = curl_init($apiUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 7,
+            CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+            CURLOPT_ENCODING => '',
+            CURLOPT_USERAGENT => $ua,
+            CURLOPT_HTTPHEADER => [
+                'Accept: application/json, text/javascript, */*; q=0.01',
+                'X-Requested-With: XMLHttpRequest',
+                'X-Pinterest-PWS-Handler: www/pin/[id].js',
+                'Referer: ' . ($pinUrl ?: "https://www.pinterest.com/pin/{$pinId}/"),
+                'Cookie: ' . $cookie,
+            ],
+        ]);
+        applySsl($ch);
+        $raw = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($code === 403 || $code === 401) {
+            continue;
+        }
+        if ($code >= 200 && $code < 300 && $raw) {
+            $json = json_decode($raw, true);
+            $data = $json['resource_response']['data'] ?? null;
+            if (is_array($data)) return $data;
+        }
+        break;
+    }
+    return null;
+}
+
+function collectPinterestMediaFromJson($node, array &$mp4Urls, array &$hlsUrls, array &$origImages, array &$hdImages, array &$titles, int $depth = 0): void {
+    if (!is_array($node) || $depth > 14) return;
+
+    foreach (['title', 'grid_title', 'seo_title'] as $tk) {
+        if (!empty($node[$tk]) && is_string($node[$tk])) {
+            $titles[] = trim($node[$tk]);
+        }
+    }
+
+    if (!empty($node['images']) && is_array($node['images'])) {
+        if (!empty($node['images']['orig']['url']) && is_string($node['images']['orig']['url'])) {
+            $origImages[] = $node['images']['orig']['url'];
+        }
+        if (!empty($node['images']['736x']['url']) && is_string($node['images']['736x']['url'])) {
+            $hdImages[] = $node['images']['736x']['url'];
+        }
+    }
+
+    if (!empty($node['video_list']) && is_array($node['video_list'])) {
+        foreach ($node['video_list'] as $variant) {
+            if (!is_array($variant) || empty($variant['url']) || !is_string($variant['url'])) continue;
+            $u = $variant['url'];
+            if (str_contains(strtolower($u), '.m3u8')) {
+                $hlsUrls[] = $u;
+            } elseif (str_contains(strtolower($u), '.mp4')) {
+                $mp4Urls[] = $u;
+            }
+        }
+    }
+
+    foreach ($node as $val) {
+        if (is_array($val)) {
+            collectPinterestMediaFromJson($val, $mp4Urls, $hlsUrls, $origImages, $hdImages, $titles, $depth + 1);
+        }
+    }
+}
+
+function scorePinterestMp4(string $url): int {
+    $lower = strtolower($url);
+    $score = 500;
+    if (preg_match('/(?:_|\/)(1080|720|540|480|360|240)[pw]?(?:\.|\/|_)/i', $lower, $m)) {
+        $score = (int)$m[1];
+    }
+    // Strongly prefer H.264 over HEVC for universal device compatibility
+    if (str_contains($lower, 'hevc')) {
+        $score -= 10000;
+    } elseif (str_contains($lower, 'expmp4')) {
+        $score += 50;
+    }
+    return $score;
+}
+
+function detectPinterestMp4QualityLabel(string $url): array {
+    $lower = strtolower($url);
+    $resNum = 0;
+    if (preg_match('/(?:_|\/)(1080|720|540|480|360|240)[pw]?(?:\.|\/|_)/i', $lower, $m)) {
+        $resNum = (int)$m[1];
+    }
+    if ($resNum >= 1080) return ['tier' => '1080', 'label' => '1080p Full HD (MP4)'];
+    if ($resNum >= 720) return ['tier' => '720', 'label' => '720p HD (MP4)'];
+    if ($resNum >= 540) return ['tier' => '540', 'label' => '540p MP4'];
+    if ($resNum >= 480) return ['tier' => '480', 'label' => '480p MP4'];
+    if ($resNum >= 360) return ['tier' => '360', 'label' => '360p MP4'];
+    if ($resNum >= 240) return ['tier' => '240', 'label' => '240p MP4'];
+    return ['tier' => 'hd', 'label' => 'HD Video (MP4)'];
+}
+
+function expandPinterestHlsToMp4Candidates(string $hls): array {
+    $candidates = [];
+    if (!preg_match('/\.m3u8(\?.*)?$/i', $hls)) return $candidates;
+
+    if (preg_match('/\/(?:iht|mc)\/hls\//i', $hls)) {
+        foreach (['_1080w.mp4', '_720w.mp4', '_540w.mp4', '_480w.mp4'] as $suffix) {
+            $u1 = preg_replace('/\/(iht|mc)\/hls\//i', '/$1/expMp4/', $hls);
+            $u1 = preg_replace('/\.m3u8(\?.*)?$/i', $suffix . '$1', $u1);
+            $candidates[] = $u1;
+        }
+        $candidates[] = preg_replace('/\.m3u8(\?.*)?$/i', '.mp4$1', preg_replace('/\/(iht|mc)\/hls\//i', '/$1/720p/', $hls));
+        $candidates[] = preg_replace('/\.m3u8(\?.*)?$/i', '.mp4$1', preg_replace('/\/(iht|mc)\/hls\//i', '/mc/720p/', $hls));
+        $candidates[] = preg_replace('/\.m3u8(\?.*)?$/i', '.mp4$1', preg_replace('/\/(iht|mc)\/hls\//i', '/iht/720p/', $hls));
+        $candidates[] = preg_replace('/\.m3u8(\?.*)?$/i', '_720w.mp4$1', preg_replace('/\/(iht|mc)\/hls\//i', '/$1/hevcMp4V3/', $hls));
+    } else {
+        $mp4_720 = preg_replace('/\/hls\//i', '/720p/', $hls);
+        $candidates[] = preg_replace('/\.m3u8(\?.*)?$/i', '.mp4$1', $mp4_720);
+        $mp4_exp = preg_replace('/\/hls\//i', '/expMp4/', $hls);
+        $candidates[] = preg_replace('/\.m3u8(\?.*)?$/i', '_720w.mp4$1', $mp4_exp);
+    }
+    return array_values(array_unique(array_filter($candidates)));
 }
 
 // =============================================================================
@@ -845,7 +1128,7 @@ if (str_contains($host, 'pinterest') || str_contains($host, 'pin.it')) {
 
 // ==== 1. PINTEREST RESOLVER ====
 if ($platform === 'pinterest') {
-    $fetchRes = safeFetchUrl($inputUrl, 5);
+    $fetchRes = safeFetchUrl($inputUrl, 6);
 
     if (!$fetchRes['success'] || empty($fetchRes['html'])) {
         $code = $fetchRes['httpCode'] ?? 404;
@@ -862,7 +1145,7 @@ if ($platform === 'pinterest') {
     }
 
     $finalUrl = rtrim($fetchRes['finalUrl'] ?? '', '/');
-    if (in_array($finalUrl, ['https://pinterest.com', 'https://www.pinterest.com', 'https://in.pinterest.com'], true)) {
+    if (preg_match('#^https?://(?:[a-z0-9-]+\.)*pinterest\.[a-z.]+/?$#i', $finalUrl)) {
         http_response_code(404);
         echo json_encode([
             'ok' => false,
@@ -876,6 +1159,8 @@ if ($platform === 'pinterest') {
     }
 
     $html = $fetchRes['html'];
+    // Unescape JSON slashes and ampersands so embedded URLs match reliably
+    $cleanHtml = str_replace(['\\u002F', '\\u002f', '\\/', '\\u0026'], ['/', '/', '/', '&'], $html);
 
     $title = '';
     if (preg_match('/<meta[^>]+(?:property|name)=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $m)) {
@@ -886,14 +1171,13 @@ if ($platform === 'pinterest') {
         $title = trim($m[1]);
     }
     $title = html_entity_decode(trim(preg_replace('/\s*[\-\|]\s*Pinterest.*$/i', '', $title)), ENT_QUOTES, 'UTF-8');
-    if (!$title) $title = 'Pinterest Image';
 
     $imgUrl = '';
-    if (preg_match('/"images_orig":\s*\{[^}]*"url":\s*"([^"]+)"/i', $html, $m)) {
-        $imgUrl = stripslashes($m[1]);
+    if (preg_match('/"images_orig":\s*\{[^}]*"url":\s*"([^"]+)"/i', $cleanHtml, $m)) {
+        $imgUrl = $m[1];
     }
-    if (empty($imgUrl) && preg_match('/"image":\s*"(https?:\\\\?\/\\\\?\/i\.pinimg\.com\\\\?\/originals\\\\?\/[^"]+)"/i', $html, $m)) {
-        $imgUrl = stripslashes($m[1]);
+    if (empty($imgUrl) && preg_match('/"image":\s*"(https?:\/\/i\.pinimg\.com\/originals\/[^"]+)"/i', $cleanHtml, $m)) {
+        $imgUrl = $m[1];
     }
     if (empty($imgUrl) && preg_match('/<link[^>]+id=["\']pin-image-preload["\'][^>]+href=["\']([^"\']+)["\']/i', $html, $m)) {
         $imgUrl = $m[1];
@@ -910,75 +1194,178 @@ if ($platform === 'pinterest') {
         $imgUrl = '';
     }
 
-    $isVideoPin = (
-        preg_match('/"isVideo":\s*true/i', $html) ||
-        preg_match('/"video_list"/i', $html) ||
+    $isVideoPin = (bool)(
+        preg_match('/"isVideo":\s*true/i', $cleanHtml) ||
+        preg_match('/"video_list"/i', $cleanHtml) ||
+        preg_match('/"story_pin_data"/i', $cleanHtml) ||
         preg_match('/<meta[^>]+property=["\']og:type["\'][^>]+content=["\']video/i', $html) ||
         preg_match('/<meta[^>]+content=["\']video[^"\']*["\'][^>]+property=["\']og:type["\']/i', $html) ||
-        preg_match('/"digitalMediaSourceType":\s*"VIDEO"/i', $html) ||
-        preg_match('/v[0-9]*\.pinimg\.com\\\\?\/videos/i', $html)
+        preg_match('/"digitalMediaSourceType":\s*"VIDEO"/i', $cleanHtml) ||
+        preg_match('/v[0-9]*\.pinimg\.com\/videos/i', $cleanHtml)
     );
 
-    $videoUrl = '';
-    $videoCandidates = [];
+    $rawMp4Candidates = [];
+    $rawHlsCandidates = [];
+    $jsonOrigImages = [];
+    $jsonHdImages = [];
+    $jsonTitles = [];
 
-    if (preg_match('/<meta[^>]+(?:property|name)=["\']og:video(?::secure_url|:url)?["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $m)) {
-        $videoCandidates[] = stripslashes($m[1]);
-    } elseif (preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']og:video(?::secure_url|:url)?["\']/i', $html, $m)) {
-        $videoCandidates[] = stripslashes($m[1]);
-    }
-
-    if (preg_match_all('/https?:\\\\?\/\\\\?\/v[0-9]*\.pinimg\.com\\\\?\/videos\\\\?\/[^\s"\'<>]+\.mp4/i', $html, $mAllMp4)) {
-        foreach ($mAllMp4[0] as $rawMp4) {
-            $cleaned = stripslashes($rawMp4);
-            if (str_contains($cleaned, '720p') || str_contains($cleaned, '1080p')) {
-                array_unshift($videoCandidates, $cleaned);
-            } else {
-                $videoCandidates[] = $cleaned;
+    // 1. Parse embedded JSON scripts (__PWS_DATA__ and data-relay-response) cleanly
+    if (preg_match_all('/<script[^>]*(?:id=["\']__PWS_DATA__["\']|data-relay-response)[^>]*>([\s\S]*?)<\/script>/i', $html, $scriptMatches)) {
+        foreach ($scriptMatches[1] as $scriptJson) {
+            $decoded = json_decode(trim($scriptJson), true);
+            if (is_array($decoded)) {
+                collectPinterestMediaFromJson($decoded, $rawMp4Candidates, $rawHlsCandidates, $jsonOrigImages, $jsonHdImages, $jsonTitles);
             }
         }
     }
 
-    if (preg_match_all('/https?:\\\\?\/\\\\?\/v[0-9]*\.pinimg\.com\\\\?\/videos\\\\?\/[^\s"\'<>]+\.m3u8/i', $html, $mAllHls)) {
-        foreach ($mAllHls[0] as $rawHls) {
-            $hls = stripslashes($rawHls);
-            $mp4_720 = preg_replace('/\/hls\//i', '/720p/', $hls);
-            $mp4_720 = preg_replace('/\.m3u8(\?.*)?$/i', '.mp4$1', $mp4_720);
-            $videoCandidates[] = $mp4_720;
+    // 2. Also scan HTML meta tags & unescaped HTML URLs
+    if (preg_match('/<meta[^>]+(?:property|name)=["\']og:video(?::secure_url|:url)?["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $m)) {
+        $v = str_replace(['\\u002F', '\\/'], '/', $m[1]);
+        if (str_contains(strtolower($v), '.m3u8')) $rawHlsCandidates[] = $v;
+        else $rawMp4Candidates[] = $v;
+    } elseif (preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']og:video(?::secure_url|:url)?["\']/i', $html, $m)) {
+        $v = str_replace(['\\u002F', '\\/'], '/', $m[1]);
+        if (str_contains(strtolower($v), '.m3u8')) $rawHlsCandidates[] = $v;
+        else $rawMp4Candidates[] = $v;
+    }
 
-            $mp4_exp = preg_replace('/\/hls\//i', '/exp/', $hls);
-            $mp4_exp = preg_replace('/\.m3u8(\?.*)?$/i', '.mp4$1', $mp4_exp);
-            $videoCandidates[] = $mp4_exp;
+    if (preg_match_all('/https?:\/\/v[0-9]*\.pinimg\.com\/videos\/[^\s"\'<>\\]+\.mp4/i', $cleanHtml, $mAllMp4)) {
+        foreach ($mAllMp4[0] as $u) $rawMp4Candidates[] = $u;
+    }
+    if (preg_match_all('/https?:\/\/v[0-9]*\.pinimg\.com\/videos\/[^\s"\'<>\\]+\.m3u8/i', $cleanHtml, $mAllHls)) {
+        foreach ($mAllHls[0] as $u) $rawHlsCandidates[] = $u;
+    }
+
+    // 3. Fallback to Pinterest's internal PinResource API if video/image/title missing from HTML
+    $pinId = '';
+    if (preg_match('/\/pin\/(\d{6,25})/i', $finalUrl . ' ' . $inputUrl, $pm)) {
+        $pinId = $pm[1];
+    }
+    if ($pinId !== '' && (empty($rawMp4Candidates) && empty($rawHlsCandidates) || empty($imgUrl) || empty($title))) {
+        $apiData = fetchPinterestPinResource($pinId, $finalUrl);
+        if (is_array($apiData)) {
+            collectPinterestMediaFromJson($apiData, $rawMp4Candidates, $rawHlsCandidates, $jsonOrigImages, $jsonHdImages, $jsonTitles);
+            if (!empty($apiData['videos']) || !empty($apiData['story_pin_data'])) {
+                $isVideoPin = true;
+            }
         }
     }
 
-    $videoCandidates = array_values(array_unique(array_filter($videoCandidates)));
+    if (empty($title) && !empty($jsonTitles)) {
+        $title = trim((string)$jsonTitles[0]);
+    }
+    if (!$title) {
+        $title = $isVideoPin ? 'Pinterest Video' : 'Pinterest Image';
+    }
+    if (empty($imgUrl) && !empty($jsonOrigImages)) {
+        $imgUrl = $jsonOrigImages[0];
+    } elseif (empty($imgUrl) && !empty($jsonHdImages)) {
+        $imgUrl = $jsonHdImages[0];
+    }
 
-    foreach ($videoCandidates as $candidate) {
-        $vHead = verifyMediaHead($candidate, 4);
-        if ($vHead['ok']) {
-            $videoUrl = $candidate;
+    // 4. Expand HLS playlists into probable MP4 CDN variants and rank best quality first
+    $expandedMp4s = [];
+    foreach (array_unique($rawHlsCandidates) as $hlsUrl) {
+        foreach (expandPinterestHlsToMp4Candidates($hlsUrl) as $cand) {
+            $expandedMp4s[] = $cand;
+        }
+    }
+
+    $allMp4Candidates = array_values(array_unique(array_filter(array_merge($rawMp4Candidates, $expandedMp4s))));
+    usort($allMp4Candidates, function ($a, $b) {
+        return scorePinterestMp4($b) <=> scorePinterestMp4($a);
+    });
+    // Cap parallel probes to top 10 MP4 candidates + top 2 HLS playlists
+    $mp4ToProbe = array_slice($allMp4Candidates, 0, 10);
+    $hlsToProbe = array_slice(array_values(array_unique(array_filter($rawHlsCandidates))), 0, 2);
+
+    $originalUrl = $imgUrl ? preg_replace('/\/[0-9]+x[0-9]*\//', '/originals/', $imgUrl) : '';
+    $origFormat = $originalUrl ? (str_ends_with(strtolower($originalUrl), '.png') ? 'PNG' : (str_ends_with(strtolower($originalUrl), '.webp') ? 'WEBP' : 'JPG')) : 'JPG';
+
+    $hdCandidate = '';
+    if (!empty($jsonHdImages)) {
+        $hdCandidate = $jsonHdImages[0];
+    } elseif (preg_match('/"images_736x":\s*\{[^}]*"url":\s*"([^"]+)"/i', $cleanHtml, $m736)) {
+        $hdCandidate = $m736[1];
+    } elseif ($originalUrl) {
+        $hdCandidate = preg_replace('/\/originals\//', '/736x/', $originalUrl);
+    }
+
+    $probeUrls = array_merge($mp4ToProbe, $hlsToProbe);
+    if ($hdCandidate && $hdCandidate !== $originalUrl) {
+        $probeUrls[] = $hdCandidate;
+        if (str_ends_with(strtolower($hdCandidate), '.png')) {
+            $probeUrls[] = preg_replace('/\.png$/i', '.jpg', $hdCandidate);
+        }
+    }
+    $probeResults = verifyMediaHeadBatch($probeUrls, 4);
+
+    // Collect verified MP4 options (deduped by quality tier, H.264 prioritized over HEVC)
+    $verifiedVideos = [];
+    $seenTiers = [];
+    foreach ($mp4ToProbe as $cand) {
+        if (!empty($probeResults[$cand]['ok'])) {
+            $meta = detectPinterestMp4QualityLabel($cand);
+            $tierKey = $meta['tier'] . (str_contains(strtolower($cand), 'hevc') ? '_hevc' : '');
+            if (isset($seenTiers[$meta['tier']])) continue;
+            $seenTiers[$meta['tier']] = true;
+            $verifiedVideos[] = [
+                'url' => $cand,
+                'quality' => $meta['label'],
+                'size' => $probeResults[$cand]['size'] ?? 0,
+            ];
             $isVideoPin = true;
-            break;
+            if (count($verifiedVideos) >= 3) break;
         }
     }
 
-    if (empty($videoUrl) && !empty($videoCandidates)) {
-        foreach ($videoCandidates as $candidate) {
-            if (str_contains(strtolower($candidate), '.mp4')) {
-                $videoUrl = $candidate;
+    // Fallback: if no direct MP4 succeeded, check if an HLS (.m3u8) stream works (action=stream remuxes it via ffmpeg)
+    if (empty($verifiedVideos) && !empty($hlsToProbe)) {
+        foreach ($hlsToProbe as $hlsUrl) {
+            if (!empty($probeResults[$hlsUrl]['ok'])) {
+                $verifiedVideos[] = [
+                    'url' => $hlsUrl,
+                    'quality' => 'HD Video (MP4)',
+                    'size' => 0,
+                ];
                 $isVideoPin = true;
                 break;
             }
         }
     }
 
+    // Last-resort raw MP4 candidate from JSON if HEAD probes timed out transiently
+    if (empty($verifiedVideos) && !empty($rawMp4Candidates)) {
+        usort($rawMp4Candidates, fn($a, $b) => scorePinterestMp4($b) <=> scorePinterestMp4($a));
+        $topRaw = $rawMp4Candidates[0];
+        $meta = detectPinterestMp4QualityLabel($topRaw);
+        $verifiedVideos[] = ['url' => $topRaw, 'quality' => $meta['label'], 'size' => 0];
+        $isVideoPin = true;
+    }
+
+    $hdUrl = '';
+    $hdFormat = 'JPG';
+    if ($hdCandidate && $hdCandidate !== $originalUrl) {
+        if (!empty($probeResults[$hdCandidate]['ok'])) {
+            $hdUrl = $hdCandidate;
+            $hdFormat = str_ends_with(strtolower($hdUrl), '.png') ? 'PNG' : (str_ends_with(strtolower($hdUrl), '.webp') ? 'WEBP' : 'JPG');
+        } elseif (str_ends_with(strtolower($hdCandidate), '.png')) {
+            $altJpg = preg_replace('/\.png$/i', '.jpg', $hdCandidate);
+            if (!empty($probeResults[$altJpg]['ok'])) {
+                $hdUrl = $altJpg;
+                $hdFormat = 'JPG';
+            }
+        }
+    }
+
     $notice = null;
-    if ($isVideoPin && empty($videoUrl)) {
+    if ($isVideoPin && empty($verifiedVideos)) {
         $notice = "Ye video pin hai, lekin iska video stream load nahi ho saka. Sirf thumbnail image available hai.";
     }
 
-    if (empty($imgUrl) && empty($videoUrl)) {
+    if (empty($originalUrl) && empty($verifiedVideos)) {
         http_response_code(404);
         echo json_encode([
             'ok' => false,
@@ -991,48 +1378,24 @@ if ($platform === 'pinterest') {
         exit;
     }
 
-    $originalUrl = preg_replace('/\/[0-9]+x[0-9]*\//', '/originals/', $imgUrl);
-    $origFormat = str_ends_with(strtolower($originalUrl), '.png') ? 'PNG' : (str_ends_with(strtolower($originalUrl), '.webp') ? 'WEBP' : 'JPG');
-
-    $hdUrl = '';
-    $hdFormat = 'JPG';
-
-    if (preg_match('/"images_736x":\s*\{[^}]*"url":\s*"([^"]+)"/i', $html, $m736)) {
-        $hdCandidate = stripslashes($m736[1]);
-    } else {
-        $hdCandidate = preg_replace('/\/originals\//', '/736x/', $originalUrl);
-    }
-
-    if ($hdCandidate !== $originalUrl) {
-        $headRes = verifyMediaHead($hdCandidate);
-        if ($headRes['ok']) {
-            $hdUrl = $hdCandidate;
-            $hdFormat = str_ends_with(strtolower($hdUrl), '.png') ? 'PNG' : (str_ends_with(strtolower($hdUrl), '.webp') ? 'WEBP' : 'JPG');
-        } else {
-            if (str_ends_with(strtolower($hdCandidate), '.png')) {
-                $altJpg = preg_replace('/\.png$/i', '.jpg', $hdCandidate);
-                $altHead = verifyMediaHead($altJpg);
-                if ($altHead['ok']) {
-                    $hdUrl = $altJpg;
-                    $hdFormat = 'JPG';
-                }
-            }
-        }
-    }
-
     $items = [];
-    if (!empty($videoUrl)) {
-        $items[] = [
+    foreach ($verifiedVideos as $idx => $vv) {
+        $item = [
             'type' => 'video',
-            'quality' => 'HD Video (MP4)',
+            'quality' => $vv['quality'],
             'format' => 'MP4',
-            'url' => $videoUrl
+            'url' => $vv['url']
         ];
+        if (!empty($vv['size']) && $vv['size'] > 1024) {
+            $item['size'] = round($vv['size'] / (1024 * 1024), 1) . ' MB';
+        }
+        if ($idx === 0) $item['recommended'] = true;
+        $items[] = $item;
     }
     if (!empty($originalUrl)) {
         $items[] = [
             'type' => 'image',
-            'quality' => !empty($videoUrl) ? 'Cover Thumbnail (Original)' : 'Original (Highest Resolution)',
+            'quality' => !empty($verifiedVideos) ? 'Cover Thumbnail (Original)' : 'Original (Highest Resolution)',
             'format' => $origFormat,
             'url' => $originalUrl
         ];
@@ -1040,7 +1403,7 @@ if ($platform === 'pinterest') {
     if (!empty($hdUrl)) {
         $items[] = [
             'type' => 'image',
-            'quality' => !empty($videoUrl) ? 'Cover Thumbnail (736p HD)' : '736p (Standard HD)',
+            'quality' => !empty($verifiedVideos) ? 'Cover Thumbnail (736p HD)' : '736p (Standard HD)',
             'format' => $hdFormat,
             'url' => $hdUrl
         ];

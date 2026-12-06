@@ -42,7 +42,7 @@ export default function PinterestImageDownloader() {
       return;
     }
 
-    if (!cleanUrl.includes('pinterest.com') && !cleanUrl.includes('pin.it')) {
+    if (!/(?:^|\/\/|\.)pinterest\.[a-z.]{2,}|(?:^|\/\/)pin\.it/i.test(cleanUrl)) {
       setErrorMessage('Please enter a valid Pinterest link (e.g. pinterest.com/pin/... or pin.it/...).');
       return;
     }
@@ -68,19 +68,29 @@ export default function PinterestImageDownloader() {
   };
 
   // Download Trigger
-  const handleDownload = async (item: DownloadItem, index: number) => {
+  const handleDownload = async (item: DownloadItem, _index: number) => {
+    setErrorMessage(null);
     setDownloadingUrl(item.url);
     const ext = item.format.toLowerCase();
     const safeTitle = (result?.title || (item.type === 'video' ? 'pinterest_video' : 'pinterest_image'))
       .toLowerCase()
       .replace(/[^a-z0-9_-]+/g, '_')
-      .substring(0, 40);
-    const suffix = item.type === 'video' ? 'video' : (item.quality.toLowerCase().includes('original') ? 'original' : 'hd');
+      .replace(/^_+|_+$/g, '')
+      .substring(0, 40) || (item.type === 'video' ? 'pinterest_video' : 'pinterest_image');
+    const qTag = item.quality.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').substring(0, 16);
+    const suffix = qTag || (item.type === 'video' ? 'video' : 'image');
     const filename = `${safeTitle}_${suffix}.${ext}`;
 
-    await downloadMediaFile(item.url, filename, (status) => {
+    const outcome = await downloadMediaFile(item.url, filename, (status) => {
       setDownloadStatus(status);
     });
+
+    if (!outcome.ok) {
+      setDownloadingUrl(null);
+      setDownloadStatus('');
+      setErrorMessage(outcome.error?.message || 'Download failed. Please try again.');
+      return;
+    }
 
     setTimeout(() => {
       setDownloadingUrl(null);
@@ -116,7 +126,7 @@ export default function PinterestImageDownloader() {
     },
     {
       q: 'Can I download video pins and GIFs using this downloader?',
-      a: 'This tool is specifically designed for high-resolution images, illustrations, and posters. For video pins, it extracts the maximum-resolution thumbnail image. If an unencrypted standalone MP4 file is publicly hosted on the pin, it will also be provided.'
+      a: 'Yes! Both standard video pins, Idea Pins, and animated GIFs are supported. When you paste a video pin link, our tool extracts HD MP4 video streams alongside the cover thumbnail image.'
     },
     {
       q: 'What should I keep in mind regarding copyright and image attribution?',

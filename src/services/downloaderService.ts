@@ -172,7 +172,7 @@ export async function resolveMediaUrl(urlInput: string): Promise<DownloadResult>
   }
 
   const lower = trimmed.toLowerCase();
-  const isPinterest = lower.includes('pinterest.com') || lower.includes('pin.it');
+  const isPinterest = /(?:^|\/\/|\.)pinterest\.[a-z.]{2,}|(?:^|\/\/)pin\.it/i.test(lower);
   const isYouTube = lower.includes('youtube.com') || lower.includes('youtu.be');
   const isInstagram = lower.includes('instagram.com');
 
