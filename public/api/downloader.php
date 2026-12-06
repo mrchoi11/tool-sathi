@@ -1197,7 +1197,6 @@ if ($platform === 'pinterest') {
     $isVideoPin = (bool)(
         preg_match('/"isVideo":\s*true/i', $cleanHtml) ||
         preg_match('/"video_list"/i', $cleanHtml) ||
-        preg_match('/"story_pin_data"/i', $cleanHtml) ||
         preg_match('/<meta[^>]+property=["\']og:type["\'][^>]+content=["\']video/i', $html) ||
         preg_match('/<meta[^>]+content=["\']video[^"\']*["\'][^>]+property=["\']og:type["\']/i', $html) ||
         preg_match('/"digitalMediaSourceType":\s*"VIDEO"/i', $cleanHtml) ||
@@ -1247,13 +1246,13 @@ if ($platform === 'pinterest') {
         $apiData = fetchPinterestPinResource($pinId, $finalUrl);
         if (is_array($apiData)) {
             collectPinterestMediaFromJson($apiData, $rawMp4Candidates, $rawHlsCandidates, $jsonOrigImages, $jsonHdImages, $jsonTitles);
-            if (!empty($apiData['videos']) || !empty($apiData['story_pin_data'])) {
+            if (!empty($apiData['videos']) || !empty($rawMp4Candidates) || !empty($rawHlsCandidates)) {
                 $isVideoPin = true;
             }
         }
     }
 
-    if (empty($title) && !empty($jsonTitles)) {
+    if ((empty($title) || str_starts_with($title, 'Pin on ')) && !empty($jsonTitles)) {
         $title = trim((string)$jsonTitles[0]);
     }
     if (!$title) {
