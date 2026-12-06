@@ -2,6 +2,7 @@ import './index.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { registerProToolBoxWebMcp } from './utils/webMcp';
 
 // Recover once if an open tab requests an outdated lazy chunk after a deployment
 window.addEventListener('vite:preloadError', () => {
@@ -11,6 +12,8 @@ window.addEventListener('vite:preloadError', () => {
     window.location.reload();
   }
 });
+
+registerProToolBoxWebMcp();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

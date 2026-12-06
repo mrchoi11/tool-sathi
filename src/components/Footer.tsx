@@ -17,6 +17,9 @@ export default function Footer() {
                 src="/ProToolBox Logo.png"
                 alt="ProToolBox"
                 className="footer-brand-logo"
+                width={180}
+                height={50}
+                loading="lazy"
               />
             </Link>
             <p className="footer-tagline">Smarter Tools. Greater Productivity.</p>

@@ -78,6 +78,8 @@ export default function Navbar() {
                 src="/ProToolBox Logo.png"
                 alt="ProToolBox"
                 className="navbar-brand-logo"
+                width={210}
+                height={60}
               />
             </Link>
 

@@ -581,7 +581,7 @@ export default function HomePage() {
 
       {/* Hero Section: Centered Modern Layout with Lottie Animation under H1 */}
       <section className="hero">
-        <div className="container hero-center-inner animate-fade-in">
+        <div className="container hero-center-inner">
 
           {/* Badge Pill */}
           <div className="hero-badge-wrap">

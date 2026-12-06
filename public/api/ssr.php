@@ -200,6 +200,15 @@ function buildShellLayout(string $bodyInnerHtml): string {
 </div>';
 }
 
+function isBotUserAgent(): bool {
+    $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+    if ($ua === '') return false;
+    return (bool) preg_match(
+        '/Googlebot|Google-InspectionTool|Bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|facebot|ia_archiver|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Applebot|Slackbot|Discordbot|Screaming Frog|AhrefsBot|SemrushBot|PetalBot|GPTBot|ClaudeBot|OAI-SearchBot|PerplexityBot/i',
+        $ua
+    );
+}
+
 // Load template index.html & seo-routes.json
 $templatePath = dirname(__DIR__) . '/index.html';
 if (!file_exists($templatePath)) {
@@ -567,9 +576,13 @@ if (!empty($jsonLdScripts)) {
     $output = str_replace('<!--SSR_JSONLD_END-->', $extraJsonLd . '    <!--SSR_JSONLD_END-->', $output);
 }
 
+$finalRootHtml = isBotUserAgent()
+    ? $rootHtml
+    : '<div class="page-wrapper" aria-hidden="true"></div>';
+
 $output = preg_replace(
     '/<!--SSR_ROOT_START-->[\s\S]*?<!--SSR_ROOT_END-->/',
-    '<!--SSR_ROOT_START-->' . $rootHtml . '<!--SSR_ROOT_END-->',
+    '<!--SSR_ROOT_START-->' . $finalRootHtml . '<!--SSR_ROOT_END-->',
     $output,
     1
 ) ?? $output;

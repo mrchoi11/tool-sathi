@@ -1,15 +1,14 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
+import HomePage from './pages/HomePage';
+import ToolPage from './pages/ToolPage';
+import AllToolsPage from './pages/AllToolsPage';
+import CategoryPage from './pages/CategoryPage';
 import LoadingPage from './components/LoadingPage';
 import ScrollToTop from './components/ScrollToTop';
 import CanonicalManager from './components/CanonicalManager';
 
-const HomePage = lazy(() => import('./pages/HomePage'));
-
-const ToolPage = lazy(() => import('./pages/ToolPage'));
-const CategoryPage = lazy(() => import('./pages/CategoryPage'));
-const AllToolsPage = lazy(() => import('./pages/AllToolsPage'));
 const BlogPage = lazy(() => import('./pages/BlogPage'));
 const BlogPostPage = lazy(() => import('./pages/BlogPostPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));

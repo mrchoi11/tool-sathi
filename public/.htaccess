@@ -62,7 +62,9 @@ Options -Indexes
   RewriteRule ^api/?$ /api/terabox.php [QSA,L]
   RewriteRule ^api/(.*)$ /api/terabox.php [QSA,L]
 
-  # 4. SPA + Server-Rendered HTML Shell (Googlebot & fast initial crawl)
+  # 4. SPA + Server-Rendered HTML Shell (Full SSR HTML for bots on /, SPA meta shell for other routes)
+  RewriteCond %{HTTP_USER_AGENT} (Googlebot|Google-InspectionTool|Bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Applebot|GPTBot|ClaudeBot|PerplexityBot) [NC]
+  RewriteRule ^$ /api/ssr.php [L]
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d

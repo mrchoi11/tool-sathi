@@ -1,0 +1,42 @@
+# ProToolBox
+
+> Free, privacy-first browser-based online tools for video streaming & downloading, PDF editing, image processing, text formatting, SEO analysis, and developer utilities.
+
+ProToolBox runs client-side tools directly in the browser with no required sign-up.
+
+## Core Pages
+
+- [Home](https://protoolbox.in/): Overview, featured tools, and search directory.
+- [All Tools Directory](https://protoolbox.in/tools): Browse all 75+ free online utilities by category.
+- [Blog & Guides](https://protoolbox.in/blog): Tutorials, how-to guides, and product tips.
+- [About ProToolBox](https://protoolbox.in/about): Platform architecture and privacy approach.
+- [Contact Support](https://protoolbox.in/contact): Reach the ProToolBox team.
+- [HTML Sitemap](https://protoolbox.in/sitemap): Complete link directory of tools and categories.
+
+## Featured Tools
+
+- [TeraBox Video Player](https://protoolbox.in/tools/terabox-video-player): Stream TeraBox shared video links online with quality selection.
+- [Pinterest Image & Video Downloader](https://protoolbox.in/tools/pinterest-image-downloader): Save full-resolution Pinterest images, pins, and HD MP4 videos.
+- [YouTube Video Downloader](https://protoolbox.in/tools/youtube-video-downloader): Download public YouTube videos, Shorts, and audio tracks.
+- [Instagram Reels Downloader](https://protoolbox.in/tools/instagram-reels-downloader): Save public Instagram Reels and video posts.
+- [Online Video Player](https://protoolbox.in/tools/video-player): Play direct MP4 and HLS M3U8 video streams in the browser.
+- [PDF Merger](https://protoolbox.in/tools/pdf-merger): Combine multiple PDF documents locally in your browser.
+- [PDF Compressor](https://protoolbox.in/tools/pdf-compressor): Reduce PDF file size without uploading files.
+- [Image Compressor](https://protoolbox.in/tools/image-compressor): Compress JPG, PNG, and WebP images locally.
+- [Background Remover](https://protoolbox.in/tools/background-remover): Remove image backgrounds offline using browser AI.
+- [QR Code Generator](https://protoolbox.in/tools/qr-code-generator): Create customizable QR codes for URLs, Wi-Fi, and text.
+- [JSON Formatter](https://protoolbox.in/tools/json-formatter): Format, beautify, and inspect JSON payloads.
+
+## Tool Categories
+
+- [Video Tools](https://protoolbox.in/category/video): Video players, downloaders, and metadata utilities.
+- [PDF Tools](https://protoolbox.in/category/pdf): Merge, split, compress, rotate, and convert PDFs.
+- [Image Tools](https://protoolbox.in/category/image): Compress, resize, crop, convert, and remove backgrounds.
+- [Text Tools](https://protoolbox.in/category/text): Word counter, case converter, diff checker, and cleaning utilities.
+- [Developer Tools](https://protoolbox.in/category/developer): JSON, YAML, CSV, Base64, URL encoding, and hash generators.
+- [SEO Tools](https://protoolbox.in/category/seo): Meta title preview, OpenGraph preview, and readability checks.
+- [Calculators & Converters](https://protoolbox.in/category/calculator): Age, date difference, percentage, discount, and unit tools.
+
+## Machine-Readable Discovery
+
+- [XML Sitemap](https://protoolbox.in/sitemap.xml): Dynamic sitemap index for tools, categories, pages, and blog posts.
