@@ -4,8 +4,7 @@
    ========================================================================== */
 
 /* Navbar Active Pill Override for Blog Page (Strictly Teal) */
-body:has(.blog-page) .navbar-link-active,
-.blog-page ~ * .navbar-link-active,
+header .navbar-link-blog-active,
 header .navbar-link[href="/blog"].navbar-link-active {
   background: linear-gradient(135deg, #14B8A6 0%, #22D3EE 100%) !important;
   color: #ffffff !important;
@@ -300,7 +299,6 @@ header .navbar-link[href="/blog"].navbar-link-active {
   display: flex;
   flex-direction: column;
   cursor: default;
-  will-change: transform;
 }
 
 /* Dedicated Top Cover Image Frame: 100% visible, sharp, no text blocking it */
@@ -785,7 +783,6 @@ header .navbar-link[href="/blog"].navbar-link-active {
   border-radius: 14px;
   background: transparent;
   cursor: default;
-  will-change: transform;
   transition: transform 0.35s var(--ease-apple), box-shadow 0.35s var(--ease-apple);
 }
 

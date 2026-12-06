@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+    <!--SSR_META_START-->
     <!-- Primary Meta Tags -->
     <title>ProToolBox — Free Online Tools for Video, PDF, Image & More</title>
     <meta name="title" content="ProToolBox — Free Online Tools for Video, PDF, Image & More" />
@@ -12,21 +13,6 @@
     <meta name="author" content="ProToolBox" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://protoolbox.in/" />
-    <script>
-      (function() {
-        try {
-          var p = window.location.pathname;
-          var clean = p === '/' ? '/' : p.replace(/\/+$/, '');
-          var canonical = 'https://protoolbox.in' + clean;
-          var link = document.querySelector('link[rel="canonical"]');
-          if (link) link.setAttribute('href', canonical);
-          var og = document.querySelector('meta[property="og:url"]');
-          if (og) og.setAttribute('content', canonical);
-          var tw = document.querySelector('meta[property="twitter:url"]');
-          if (tw) tw.setAttribute('content', canonical);
-        } catch (e) {}
-      })();
-    </script>
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
@@ -42,6 +28,25 @@
     <meta property="twitter:title" content="ProToolBox — Free Online Tools for Video, PDF, Image & More" />
     <meta property="twitter:description" content="75+ free browser-based online tools. Fast, private, no file uploads needed." />
     <meta property="twitter:image" content="https://protoolbox.in/og-image.png" />
+    <!--SSR_META_END-->
+
+    <script>
+      (function() {
+        try {
+          var p = window.location.pathname;
+          var clean = p === '/' ? '/' : p.replace(/\/+$/, '');
+          var canonical = 'https://protoolbox.in' + clean;
+          var link = document.querySelector('link[rel="canonical"]');
+          if (link && link.getAttribute('href') === 'https://protoolbox.in/') {
+            link.setAttribute('href', canonical);
+            var og = document.querySelector('meta[property="og:url"]');
+            if (og) og.setAttribute('content', canonical);
+            var tw = document.querySelector('meta[property="twitter:url"]');
+            if (tw) tw.setAttribute('content', canonical);
+          }
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="/favicon.png" />
@@ -60,6 +65,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ProToolBox" />
 
+    <!--SSR_JSONLD_START-->
     <!-- JSON-LD Structured Data: WebSite -->
     <script type="application/ld+json">
     {
@@ -87,12 +93,13 @@
       "sameAs": []
     }
     </script>
+    <!--SSR_JSONLD_END-->
 
-    <!-- Browser Image Compression CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.1/dist/browser-image-compression.js"></script>
+    <!-- Browser Image Compression CDN (deferred so head never blocks initial HTML parse) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.1/dist/browser-image-compression.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--SSR_ROOT_START--><!--SSR_ROOT_END--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

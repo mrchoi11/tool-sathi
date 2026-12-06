@@ -47,7 +47,7 @@ const FacebookIcon = ({ size = 15 }: { size?: number }) => (
     <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
   </svg>
 );
-import { getPostBySlug, getPublishedPosts, calculateReadTime, togglePostLike } from '../data/blogRegistry';
+import { getPostBySlug, getPublishedPosts, calculateReadTime, togglePostLike, getCoverImageUrl } from '../data/blogRegistry';
 import type { BlogPost } from '../data/blogRegistry';
 import {
   getCommentsByPostId,
@@ -213,12 +213,14 @@ export default function BlogPostPage() {
           const canonical = p.canonicalUrl && p.canonicalUrl.trim()
             ? p.canonicalUrl.trim()
             : `https://protoolbox.in/blog/${p.slug}`;
+          const ogImg = getCoverImageUrl(p.ogImage || p.coverImage, p.slug, p.updatedAt || p.publishedAt, true) || undefined;
 
           applyDocumentSeo(
             p.metaTitle || `${p.title} | ProToolBox`,
             p.metaDescription || p.excerpt,
             p.tags?.join(', '),
-            canonical
+            canonical,
+            ogImg
           );
         }
       })
@@ -374,6 +376,8 @@ export default function BlogPostPage() {
   const currentUrl = typeof window !== 'undefined' ? window.location.href : `https://protoolbox.in/blog/${post.slug}`;
   const canonicalUrl = post.canonicalUrl?.trim() || `https://protoolbox.in/blog/${post.slug}`;
   const readTimeEstimated = calculateReadTime(post.content);
+  const coverImageUrl = getCoverImageUrl(post.coverImage, post.slug, post.updatedAt || post.publishedAt);
+  const coverImageAbsUrl = getCoverImageUrl(post.coverImage, post.slug, post.updatedAt || post.publishedAt, true);
 
   const handleShare = () => {
     if (navigator.clipboard) {
@@ -594,7 +598,7 @@ export default function BlogPostPage() {
             '@type': 'Article',
             headline: post.title,
             description: post.excerpt,
-            image: post.coverImage ? [post.coverImage] : [],
+            image: coverImageAbsUrl && !coverImageAbsUrl.startsWith('data:') ? [coverImageAbsUrl] : [],
             datePublished: post.publishedAt,
             dateModified: post.updatedAt || post.publishedAt,
             author: {
@@ -777,10 +781,10 @@ export default function BlogPostPage() {
             </div>
 
             {/* ─── FEATURED IMAGE (CRITICAL: ZERO RESERVED SPACE IF NONE) ── */}
-            {post.coverImage && post.coverImage.trim() !== '' && (
+            {coverImageUrl !== '' && (
               <div className="detail-featured-image-box">
                 <img
-                  src={post.coverImage}
+                  src={coverImageUrl}
                   alt={post.coverImageAlt || post.title}
                   className="detail-featured-image"
                   loading="lazy"
@@ -1419,7 +1423,8 @@ export default function BlogPostPage() {
 
                 <div className="detail-related-grid">
                   {relatedPosts.map((rel) => {
-                    const hasCover = rel.coverImage && rel.coverImage.trim() !== '';
+                    const relCover = getCoverImageUrl(rel.coverImage, rel.slug, rel.updatedAt || rel.publishedAt);
+                    const hasCover = relCover !== '';
                     return (
                       <Link
                         key={rel.id}
@@ -1430,8 +1435,8 @@ export default function BlogPostPage() {
                         {hasCover && (
                           <div className="related-card-image-box">
                             <img
-                              src={rel.coverImage}
-                              alt={rel.title}
+                              src={relCover}
+                              alt={rel.coverImageAlt || rel.title}
                               loading="lazy"
                               decoding="async"
                             />
@@ -1466,7 +1471,8 @@ export default function BlogPostPage() {
 
                 <div className="detail-recommendations-list">
                   {moreRecommendations.map((rec) => {
-                    const hasCover = rec.coverImage && rec.coverImage.trim() !== '';
+                    const recCover = getCoverImageUrl(rec.coverImage, rec.slug, rec.updatedAt || rec.publishedAt);
+                    const hasCover = recCover !== '';
                     return (
                       <Link
                         key={rec.id}
@@ -1475,7 +1481,7 @@ export default function BlogPostPage() {
                       >
                         {hasCover && (
                           <div className="rec-image-box">
-                            <img src={rec.coverImage} alt={rec.title} loading="lazy" />
+                            <img src={recCover} alt={rec.coverImageAlt || rec.title} loading="lazy" />
                           </div>
                         )}
                         <div className="rec-content">

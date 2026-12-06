@@ -12,6 +12,8 @@
     "productivity"
   ],
   "tools": [
+    "youtube-video-downloader",
+    "instagram-reels-downloader",
     "video-player",
     "terabox-video-player",
     "diskwala-video-player",
@@ -29,8 +31,6 @@
     "pdf-metadata-viewer",
     "pdf-rotation-tool",
     "pinterest-image-downloader",
-    "youtube-video-downloader",
-    "instagram-reels-downloader",
     "image-compressor",
     "image-size-reducer",
     "webp-converter",

@@ -1,0 +1,1816 @@
+{
+  "generatedAt": "2026-12-06T05:54:39.028Z",
+  "corePages": {
+    "/": {
+      "id": "page-home",
+      "title": "ProToolBox: Free Online Tools for Video, PDF, Image and More",
+      "description": "75+ free browser-based online tools: play videos, merge PDFs, compress images, generate QR codes, convert formats, and more. Fast, private, no file uploads needed.",
+      "keywords": "protoolbox, online tools, video player, terabox player, PDF merger, image compressor, QR code generator, file converter, free tools, browser tools",
+      "h1": "Every Tool You Need to Create, Convert & Edit."
+    },
+    "/tools": {
+      "id": "page-tools",
+      "title": "All Free Online Tools: Video, PDF, Image & Utilities | ProToolBox",
+      "description": "Browse all 75+ free online utilities. Fast, privacy-friendly, zero sign-up required.",
+      "keywords": "free web tools, online utilities, browser tools",
+      "h1": "All Free Online Tools"
+    },
+    "/blog": {
+      "id": "page-blog",
+      "title": "ProToolBox Insights & Tutorials | ProToolBox",
+      "description": "Read our expert articles and tutorials on cloud video streaming, client-side PDF architectures, web performance, and modern online developer tools.",
+      "keywords": "tech blog, video tutorials, productivity guides, pdf tutorials",
+      "h1": "ProToolBox Insights & Tutorials"
+    },
+    "/about": {
+      "id": "page-about",
+      "title": "About ProToolBox: Fast, Private Web Utilities",
+      "description": "Learn about ProToolBox: our mission to provide high-speed, client-side online tools with zero file upload privacy.",
+      "keywords": "about protoolbox, privacy tools",
+      "h1": "About ProToolBox"
+    },
+    "/contact": {
+      "id": "page-contact",
+      "title": "Contact Us: ProToolBox Support & Feedback | ProToolBox",
+      "description": "Have questions, feedback, or tool requests? Contact the ProToolBox engineering and support team.",
+      "keywords": "contact support, protoolbox feedback",
+      "h1": "Contact ProToolBox"
+    },
+    "/privacy": {
+      "id": "page-privacy",
+      "title": "Privacy Policy: ProToolBox Zero-Upload Security",
+      "description": "Our privacy policy details how files are processed locally in your browser without cloud storage retention.",
+      "keywords": "privacy policy, zero upload privacy",
+      "h1": "Privacy Policy"
+    },
+    "/terms": {
+      "id": "page-terms",
+      "title": "Terms of Service | ProToolBox",
+      "description": "Review the terms and conditions for using ProToolBox browser tools and utilities.",
+      "keywords": "terms of service, user agreement",
+      "h1": "Terms of Service"
+    },
+    "/sitemap": {
+      "id": "page-sitemap",
+      "title": "Sitemap: Directory of Tools & Pages | ProToolBox",
+      "description": "HTML sitemap: browse the full directory of tools, categories, blogs, and static pages available on ProToolBox.",
+      "keywords": "sitemap, all tools directory",
+      "h1": "ProToolBox HTML Sitemap"
+    }
+  },
+  "categories": {
+    "video": {
+      "id": "cat-video",
+      "catId": "video",
+      "name": "Video Tools",
+      "description": "Play, convert, trim, and process videos",
+      "title": "Video Tools: Free Online Utilities | ProToolBox",
+      "metaDescription": "Play, convert, trim, and process videos. Free, fast, in-browser processing with zero file uploads.",
+      "keywords": "Video Tools, free video tools, online utilities"
+    },
+    "pdf": {
+      "id": "cat-pdf",
+      "catId": "pdf",
+      "name": "PDF Tools",
+      "description": "Merge, split, compress, and convert PDFs",
+      "title": "PDF Tools: Free Online Utilities | ProToolBox",
+      "metaDescription": "Merge, split, compress, and convert PDFs. Free, fast, in-browser processing with zero file uploads.",
+      "keywords": "PDF Tools, free pdf tools, online utilities"
+    },
+    "image": {
+      "id": "cat-image",
+      "catId": "image",
+      "name": "Image Tools",
+      "description": "Compress, resize, convert, and edit images",
+      "title": "Image Tools: Free Online Utilities | ProToolBox",
+      "metaDescription": "Compress, resize, convert, and edit images. Free, fast, in-browser processing with zero file uploads.",
+      "keywords": "Image Tools, free image tools, online utilities"
+    },
+    "video-processing": {
+      "id": "cat-video-processing",
+      "catId": "video-processing",
+      "name": "Video Processing",
+      "description": "Convert, compress, and process video files",
+      "title": "Video Processing: Free Online Utilities | ProToolBox",
+      "metaDescription": "Convert, compress, and process video files. Free, fast, in-browser processing with zero file uploads.",
+      "keywords": "Video Processing, free video-processing tools, online utilities"
+    },
+    "audio": {
+      "id": "cat-audio",
+      "catId": "audio",
+      "name": "Audio Tools",
+      "description": "Cut, convert, and analyze audio files",
+      "title": "Audio Tools: Free Online Utilities | ProToolBox",
+      "metaDescription": "Cut, convert, and analyze audio files. Free, fast, in-browser processing with zero file uploads.",
+      "keywords": "Audio Tools, free audio tools, online utilities"
+    },
+    "converter": {
+      "id": "cat-converter",
+      "catId": "converter",
+      "name": "Converters",
+      "description": "Convert between document and data formats",
+      "title": "Converters: Free Online Utilities | ProToolBox",
+      "metaDescription": "Convert between document and data formats. Free, fast, in-browser processing with zero file uploads.",
+      "keywords": "Converters, free converter tools, online utilities"
+    },
+    "subtitle": {
+      "id": "cat-subtitle",
+      "catId": "subtitle",
+      "name": "Subtitle Tools",
+      "description": "Edit, convert, and sync subtitle files",
+      "title": "Subtitle Tools: Free Online Utilities | ProToolBox",
+      "metaDescription": "Edit, convert, and sync subtitle files. Free, fast, in-browser processing with zero file uploads.",
+      "keywords": "Subtitle Tools, free subtitle tools, online utilities"
+    },
+    "creator": {
+      "id": "cat-creator",
+      "catId": "creator",
+      "name": "Creator Tools",
+      "description": "Tools for content creators and social media",
+      "title": "Creator Tools: Free Online Utilities | ProToolBox",
+      "metaDescription": "Tools for content creators and social media. Free, fast, in-browser processing with zero file uploads.",
+      "keywords": "Creator Tools, free creator tools, online utilities"
+    },
+    "seo": {
+      "id": "cat-seo",
+      "catId": "seo",
+      "name": "SEO Tools",
+      "description": "Optimize content for search engines",
+      "title": "SEO Tools: Free Online Utilities | ProToolBox",
+      "metaDescription": "Optimize content for search engines. Free, fast, in-browser processing with zero file uploads.",
+      "keywords": "SEO Tools, free seo tools, online utilities"
+    },
+    "productivity": {
+      "id": "cat-productivity",
+      "catId": "productivity",
+      "name": "Productivity",
+      "description": "Calculators, converters, and text utilities",
+      "title": "Productivity: Free Online Utilities | ProToolBox",
+      "metaDescription": "Calculators, converters, and text utilities. Free, fast, in-browser processing with zero file uploads.",
+      "keywords": "Productivity, free productivity tools, online utilities"
+    }
+  },
+  "tools": {
+    "youtube-video-downloader": {
+      "id": "tool-youtube-video-downloader",
+      "slug": "youtube-video-downloader",
+      "name": "YouTube Video Downloader",
+      "category": "video",
+      "description": "Download YouTube videos, Shorts, and audio in multiple quality options.",
+      "longDescription": "Download public YouTube videos in MP4 (144p to 1080p) or extract audio as MP3/M4A directly in your browser. Supports Shorts and all standard YouTube URL formats.",
+      "inputFormats": [
+        "url"
+      ],
+      "outputFormats": [
+        "mp4",
+        "mp3",
+        "m4a"
+      ],
+      "relatedTools": [
+        "pinterest-image-downloader",
+        "instagram-reels-downloader",
+        "video-player"
+      ],
+      "isFeatured": true,
+      "title": "YouTube Video Downloader – Download YouTube Videos in HD | ProToolBox",
+      "metaDescription": "Free online YouTube Video Downloader. Download public YouTube videos and Shorts in MP4 HD quality or extract audio as MP3. No sign-up required.",
+      "keywords": "youtube downloader, download youtube video, youtube to mp4, youtube to mp3, shorts downloader, yt downloader, youtube hd download"
+    },
+    "instagram-reels-downloader": {
+      "id": "tool-instagram-reels-downloader",
+      "slug": "instagram-reels-downloader",
+      "name": "Instagram Reels Downloader",
+      "category": "video",
+      "description": "Download Instagram Reels, videos, and post thumbnails in HD quality.",
+      "longDescription": "Save public Instagram Reels, standard video posts, and cover thumbnails directly in your browser with no watermark and no login required.",
+      "inputFormats": [
+        "url"
+      ],
+      "outputFormats": [
+        "mp4",
+        "jpg"
+      ],
+      "relatedTools": [
+        "youtube-video-downloader",
+        "pinterest-image-downloader",
+        "video-player"
+      ],
+      "isFeatured": true,
+      "title": "Instagram Reels Downloader – Download Reels & Videos in HD | ProToolBox",
+      "metaDescription": "Free online Instagram Reels Downloader. Save public Instagram Reels, videos, and post thumbnails in high quality MP4 directly to your device without watermark.",
+      "keywords": "instagram reels downloader, download instagram reels, instagram video downloader, save instagram reel, insta reel download, ig downloader"
+    },
+    "video-player": {
+      "id": "tool-video-player",
+      "slug": "video-player",
+      "name": "Online Video Player",
+      "category": "video",
+      "description": "Play videos from direct URLs with a polished, feature-rich player interface.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "terabox-video-player",
+        "direct-video-player",
+        "video-metadata-viewer"
+      ],
+      "isFeatured": true,
+      "title": "Online Video Player — Play MP4, WebM & More | ProToolBox",
+      "metaDescription": "Play video files directly in your browser. Supports MP4, WebM, and HLS streams with full playback controls.",
+      "keywords": "video, player, mp4, webm, stream, play online"
+    },
+    "terabox-video-player": {
+      "id": "tool-terabox-video-player",
+      "slug": "terabox-video-player",
+      "name": "TeraBox Video Player",
+      "category": "video",
+      "description": "Attempt playback of TeraBox shared video links using supported integration methods.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "video-player",
+        "direct-video-player",
+        "diskwala-video-player"
+      ],
+      "isFeatured": true,
+      "title": "TeraBox Video Player — Play Shared Links Online | ProToolBox",
+      "metaDescription": "Paste TeraBox shared video links and attempt playback using supported methods. Full player controls included.",
+      "keywords": "terabox, player, shared link, cloud video, stream"
+    },
+    "diskwala-video-player": {
+      "id": "tool-diskwala-video-player",
+      "slug": "diskwala-video-player",
+      "name": "Diskwala Video Player",
+      "category": "video",
+      "description": "Play videos from Diskwala share links without iframes, app installs, or ads.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "video-player",
+        "terabox-video-player",
+        "direct-video-player"
+      ],
+      "isFeatured": true,
+      "title": "Diskwala Video Player — Stream Diskwala Links Online | ProToolBox",
+      "metaDescription": "Paste Diskwala links to stream MP4 and HLS videos directly in your browser without iframes or downloading the app.",
+      "keywords": "diskwala, video player, diskwala stream, diskwala app, m3u8, mp4"
+    },
+    "direct-video-player": {
+      "id": "tool-direct-video-player",
+      "slug": "direct-video-player",
+      "name": "Direct MP4/WebM Player",
+      "category": "video",
+      "description": "Play videos from direct MP4 or WebM file URLs.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "video-player",
+        "video-metadata-viewer"
+      ],
+      "isFeatured": false,
+      "title": "Direct MP4/WebM Video Player | ProToolBox",
+      "metaDescription": "Play MP4 and WebM videos from direct URLs with full playback controls.",
+      "keywords": "direct, mp4, webm, url, play"
+    },
+    "video-metadata-viewer": {
+      "id": "tool-video-metadata-viewer",
+      "slug": "video-metadata-viewer",
+      "name": "Video Metadata Viewer",
+      "category": "video",
+      "description": "View detailed metadata from uploaded video files.",
+      "longDescription": "",
+      "inputFormats": [
+        "mp4",
+        "webm",
+        "ogg",
+        "mov"
+      ],
+      "outputFormats": [],
+      "relatedTools": [
+        "video-player",
+        "image-metadata-viewer"
+      ],
+      "isFeatured": false,
+      "title": "Video Metadata Viewer | ProToolBox",
+      "metaDescription": "Upload a video to view its metadata including resolution, duration, codec, and more.",
+      "keywords": "video, metadata, info, codec, resolution, duration"
+    },
+    "video-aspect-ratio-calculator": {
+      "id": "tool-video-aspect-ratio-calculator",
+      "slug": "video-aspect-ratio-calculator",
+      "name": "Video Aspect Ratio Calculator",
+      "category": "video",
+      "description": "Calculate and convert video aspect ratios.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "video-resolution-calculator"
+      ],
+      "isFeatured": false,
+      "title": "Video Aspect Ratio Calculator | ProToolBox",
+      "metaDescription": "Calculate video aspect ratios and find matching resolutions for any width or height.",
+      "keywords": "aspect ratio, 16:9, 4:3, widescreen, calculate"
+    },
+    "video-resolution-calculator": {
+      "id": "tool-video-resolution-calculator",
+      "slug": "video-resolution-calculator",
+      "name": "Video Resolution Calculator",
+      "category": "video",
+      "description": "Calculate video resolutions based on aspect ratio.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "video-aspect-ratio-calculator"
+      ],
+      "isFeatured": false,
+      "title": "Video Resolution Calculator | ProToolBox",
+      "metaDescription": "Calculate video resolution dimensions based on aspect ratio.",
+      "keywords": "resolution, 1080p, 4k, 720p, calculate, width, height"
+    },
+    "video-thumbnail-extractor": {
+      "id": "tool-video-thumbnail-extractor",
+      "slug": "video-thumbnail-extractor",
+      "name": "Video Thumbnail Extractor",
+      "category": "video",
+      "description": "Extract thumbnail frames from video files.",
+      "longDescription": "",
+      "inputFormats": [
+        "mp4",
+        "webm"
+      ],
+      "outputFormats": [
+        "png",
+        "jpg"
+      ],
+      "relatedTools": [
+        "video-player"
+      ],
+      "isFeatured": false,
+      "title": "Video Thumbnail Extractor | ProToolBox",
+      "metaDescription": "Extract thumbnail frames from any video file at any timestamp.",
+      "keywords": "thumbnail, screenshot, frame, extract, capture"
+    },
+    "video-playback-speed-controller": {
+      "id": "tool-video-playback-speed-controller",
+      "slug": "video-playback-speed-controller",
+      "name": "Video Playback Speed Controller",
+      "category": "video",
+      "description": "Play videos at custom speeds from 0.25x to 4x.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "video-player"
+      ],
+      "isFeatured": false,
+      "title": "Video Playback Speed Controller | ProToolBox",
+      "metaDescription": "Control video playback speed from 0.25x to 4x with a smooth interface.",
+      "keywords": "speed, playback, slow motion, fast forward, 2x"
+    },
+    "pdf-merger": {
+      "id": "tool-pdf-merger",
+      "slug": "pdf-merger",
+      "name": "PDF Merger",
+      "category": "pdf",
+      "description": "Combine multiple PDF files into a single document.",
+      "longDescription": "",
+      "inputFormats": [
+        "pdf"
+      ],
+      "outputFormats": [
+        "pdf"
+      ],
+      "relatedTools": [
+        "pdf-splitter",
+        "pdf-compressor"
+      ],
+      "isFeatured": true,
+      "title": "Merge PDF Files Online — Free PDF Merger | ProToolBox",
+      "metaDescription": "Combine multiple PDF files into one document. Free, fast, and processed in your browser.",
+      "keywords": "merge, combine, join, pdf, multiple"
+    },
+    "pdf-splitter": {
+      "id": "tool-pdf-splitter",
+      "slug": "pdf-splitter",
+      "name": "PDF Splitter",
+      "category": "pdf",
+      "description": "Split a PDF into separate pages or page ranges.",
+      "longDescription": "",
+      "inputFormats": [
+        "pdf"
+      ],
+      "outputFormats": [
+        "pdf"
+      ],
+      "relatedTools": [
+        "pdf-merger",
+        "pdf-page-extractor"
+      ],
+      "isFeatured": true,
+      "title": "Split PDF Online — Free PDF Splitter | ProToolBox",
+      "metaDescription": "Split PDF files into individual pages or custom page ranges.",
+      "keywords": "split, separate, extract, pages, pdf"
+    },
+    "pdf-compressor": {
+      "id": "tool-pdf-compressor",
+      "slug": "pdf-compressor",
+      "name": "PDF Compressor",
+      "category": "pdf",
+      "description": "Reduce PDF file size while preserving readability.",
+      "longDescription": "",
+      "inputFormats": [
+        "pdf"
+      ],
+      "outputFormats": [
+        "pdf"
+      ],
+      "relatedTools": [
+        "pdf-merger",
+        "image-compressor"
+      ],
+      "isFeatured": true,
+      "title": "Compress PDF Online — Free PDF Compressor | ProToolBox",
+      "metaDescription": "Reduce PDF file size. Basic compression removes unused objects. Results vary by document.",
+      "keywords": "compress, reduce, size, smaller, pdf, optimize"
+    },
+    "pdf-to-jpg": {
+      "id": "tool-pdf-to-jpg",
+      "slug": "pdf-to-jpg",
+      "name": "PDF to JPG",
+      "category": "pdf",
+      "description": "Convert PDF pages to JPG images.",
+      "longDescription": "",
+      "inputFormats": [
+        "pdf"
+      ],
+      "outputFormats": [
+        "jpg"
+      ],
+      "relatedTools": [
+        "jpg-to-pdf",
+        "pdf-to-png"
+      ],
+      "isFeatured": false,
+      "title": "PDF to JPG Converter | ProToolBox",
+      "metaDescription": "Convert each page of a PDF to a JPG image.",
+      "keywords": "pdf, jpg, jpeg, convert, image"
+    },
+    "jpg-to-pdf": {
+      "id": "tool-jpg-to-pdf",
+      "slug": "jpg-to-pdf",
+      "name": "JPG to PDF",
+      "category": "pdf",
+      "description": "Convert JPG images into a PDF document.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png"
+      ],
+      "outputFormats": [
+        "pdf"
+      ],
+      "relatedTools": [
+        "pdf-to-jpg"
+      ],
+      "isFeatured": false,
+      "title": "JPG to PDF Converter | ProToolBox",
+      "metaDescription": "Convert JPG and PNG images into a PDF document.",
+      "keywords": "jpg, jpeg, pdf, convert, image to pdf"
+    },
+    "pdf-metadata-viewer": {
+      "id": "tool-pdf-metadata-viewer",
+      "slug": "pdf-metadata-viewer",
+      "name": "PDF Metadata Viewer",
+      "category": "pdf",
+      "description": "View metadata information from PDF files.",
+      "longDescription": "",
+      "inputFormats": [
+        "pdf"
+      ],
+      "outputFormats": [],
+      "relatedTools": [
+        "pdf-compressor"
+      ],
+      "isFeatured": false,
+      "title": "PDF Metadata Viewer | ProToolBox",
+      "metaDescription": "View PDF metadata including author, page count, creation date, and more.",
+      "keywords": "pdf, metadata, info, author, pages, size"
+    },
+    "pdf-rotation-tool": {
+      "id": "tool-pdf-rotation-tool",
+      "slug": "pdf-rotation-tool",
+      "name": "PDF Rotation Tool",
+      "category": "pdf",
+      "description": "Rotate PDF pages by 90, 180, or 270 degrees.",
+      "longDescription": "",
+      "inputFormats": [
+        "pdf"
+      ],
+      "outputFormats": [
+        "pdf"
+      ],
+      "relatedTools": [
+        "pdf-merger"
+      ],
+      "isFeatured": false,
+      "title": "Rotate PDF Pages | ProToolBox",
+      "metaDescription": "Rotate PDF pages to any orientation.",
+      "keywords": "rotate, pdf, orientation, landscape, portrait"
+    },
+    "pinterest-image-downloader": {
+      "id": "tool-pinterest-image-downloader",
+      "slug": "pinterest-image-downloader",
+      "name": "Pinterest Image & Video Downloader",
+      "category": "image",
+      "description": "Download Pinterest photos, aesthetic images, and MP4 videos in full HD quality.",
+      "longDescription": "Extract and save full-resolution Pinterest images, original pins, and MP4 videos directly in your browser without quality loss.",
+      "inputFormats": [
+        "url",
+        "pin.it"
+      ],
+      "outputFormats": [
+        "jpg",
+        "png",
+        "webp",
+        "mp4"
+      ],
+      "relatedTools": [
+        "image-compressor",
+        "image-resizer",
+        "webp-converter",
+        "background-remover"
+      ],
+      "isFeatured": true,
+      "title": "Pinterest Image & Video Downloader – Save HD Pins & MP4 Videos | ProToolBox",
+      "metaDescription": "Free online Pinterest Downloader. Save full-resolution photos, aesthetic pins, and HD MP4 videos directly in your browser with no watermark.",
+      "keywords": "pinterest downloader, download pinterest video, pinterest video downloader, download pinterest image, pinterest photo, pinterest picture, save pin, full hd, pin.it"
+    },
+    "image-compressor": {
+      "id": "tool-image-compressor",
+      "slug": "image-compressor",
+      "name": "Image Compressor",
+      "category": "image",
+      "description": "Reduce image file size with adjustable quality.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp"
+      ],
+      "outputFormats": [
+        "jpg",
+        "png",
+        "webp"
+      ],
+      "relatedTools": [
+        "image-resizer",
+        "webp-converter",
+        "image-size-reducer"
+      ],
+      "isFeatured": true,
+      "title": "Image Compressor — Reduce Image Size | ProToolBox",
+      "metaDescription": "Compress images with adjustable quality. Supports JPG, PNG, and WebP.",
+      "keywords": "compress, reduce, size, image, optimize, quality"
+    },
+    "image-size-reducer": {
+      "id": "tool-image-size-reducer",
+      "slug": "image-size-reducer",
+      "name": "Image Size Reducer",
+      "category": "image",
+      "description": "Client-side image compression tool to reduce file size under 1MB quickly.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "gif"
+      ],
+      "outputFormats": [
+        "jpg",
+        "png",
+        "webp"
+      ],
+      "relatedTools": [
+        "image-compressor",
+        "webp-converter"
+      ],
+      "isFeatured": false,
+      "title": "Image Size Reducer — Compress Images Client-Side | ProToolBox",
+      "metaDescription": "Quickly compress and reduce image file sizes in your browser using Web Workers without serverless timeouts.",
+      "keywords": "image size reducer, compress image, reduce mb, browser compression"
+    },
+    "webp-converter": {
+      "id": "tool-webp-converter",
+      "slug": "webp-converter",
+      "name": "WebP Converter",
+      "category": "image",
+      "description": "Convert any image to WebP format directly in your browser using HTML5 Canvas.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "gif",
+        "bmp",
+        "svg"
+      ],
+      "outputFormats": [
+        "webp"
+      ],
+      "relatedTools": [
+        "jpg-to-webp",
+        "png-to-webp",
+        "image-compressor"
+      ],
+      "isFeatured": true,
+      "title": "WebP Converter — Convert Images to WebP Online | ProToolBox",
+      "metaDescription": "Convert images to WebP format client-side using HTML5 Canvas API with adjustable quality.",
+      "keywords": "webp converter, convert to webp, canvas webp, png to webp, jpg to webp"
+    },
+    "image-resizer": {
+      "id": "tool-image-resizer",
+      "slug": "image-resizer",
+      "name": "Image Resizer",
+      "category": "image",
+      "description": "Resize images to exact dimensions or by percentage.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp"
+      ],
+      "outputFormats": [
+        "jpg",
+        "png",
+        "webp"
+      ],
+      "relatedTools": [
+        "image-compressor",
+        "image-cropper"
+      ],
+      "isFeatured": true,
+      "title": "Image Resizer — Resize Images Online | ProToolBox",
+      "metaDescription": "Resize images to exact dimensions or by percentage. Free browser-based tool.",
+      "keywords": "resize, scale, dimensions, width, height, image"
+    },
+    "jpg-to-png": {
+      "id": "tool-jpg-to-png",
+      "slug": "jpg-to-png",
+      "name": "JPG to PNG Converter",
+      "category": "image",
+      "description": "Convert JPG images to PNG format.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg"
+      ],
+      "outputFormats": [
+        "png"
+      ],
+      "relatedTools": [
+        "png-to-jpg",
+        "jpg-to-webp"
+      ],
+      "isFeatured": false,
+      "title": "JPG to PNG Converter | ProToolBox",
+      "metaDescription": "Convert JPG images to PNG format for transparency support.",
+      "keywords": "jpg, png, convert, transparent"
+    },
+    "png-to-jpg": {
+      "id": "tool-png-to-jpg",
+      "slug": "png-to-jpg",
+      "name": "PNG to JPG Converter",
+      "category": "image",
+      "description": "Convert PNG images to JPG format.",
+      "longDescription": "",
+      "inputFormats": [
+        "png"
+      ],
+      "outputFormats": [
+        "jpg"
+      ],
+      "relatedTools": [
+        "jpg-to-png"
+      ],
+      "isFeatured": false,
+      "title": "PNG to JPG Converter | ProToolBox",
+      "metaDescription": "Convert PNG images to JPG. Note: transparent areas become white.",
+      "keywords": "png, jpg, convert, jpeg"
+    },
+    "jpg-to-webp": {
+      "id": "tool-jpg-to-webp",
+      "slug": "jpg-to-webp",
+      "name": "JPG to WebP Converter",
+      "category": "image",
+      "description": "Convert JPG images to WebP for better web performance.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg"
+      ],
+      "outputFormats": [
+        "webp"
+      ],
+      "relatedTools": [
+        "webp-to-jpg",
+        "png-to-webp"
+      ],
+      "isFeatured": false,
+      "title": "JPG to WebP Converter | ProToolBox",
+      "metaDescription": "Convert JPG to WebP for smaller file sizes and better web performance.",
+      "keywords": "jpg, webp, convert, web, performance"
+    },
+    "png-to-webp": {
+      "id": "tool-png-to-webp",
+      "slug": "png-to-webp",
+      "name": "PNG to WebP Converter",
+      "category": "image",
+      "description": "Convert PNG images to WebP format.",
+      "longDescription": "",
+      "inputFormats": [
+        "png"
+      ],
+      "outputFormats": [
+        "webp"
+      ],
+      "relatedTools": [
+        "jpg-to-webp"
+      ],
+      "isFeatured": false,
+      "title": "PNG to WebP Converter | ProToolBox",
+      "metaDescription": "Convert PNG to WebP for smaller files with transparency support.",
+      "keywords": "png, webp, convert"
+    },
+    "webp-to-jpg": {
+      "id": "tool-webp-to-jpg",
+      "slug": "webp-to-jpg",
+      "name": "WebP to JPG Converter",
+      "category": "image",
+      "description": "Convert WebP images to JPG format.",
+      "longDescription": "",
+      "inputFormats": [
+        "webp"
+      ],
+      "outputFormats": [
+        "jpg"
+      ],
+      "relatedTools": [
+        "jpg-to-webp"
+      ],
+      "isFeatured": false,
+      "title": "WebP to JPG Converter | ProToolBox",
+      "metaDescription": "Convert WebP images to widely compatible JPG format.",
+      "keywords": "webp, jpg, convert"
+    },
+    "image-cropper": {
+      "id": "tool-image-cropper",
+      "slug": "image-cropper",
+      "name": "Image Cropper",
+      "category": "image",
+      "description": "Crop images to exact dimensions or preset ratios.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp"
+      ],
+      "outputFormats": [
+        "jpg",
+        "png",
+        "webp"
+      ],
+      "relatedTools": [
+        "image-resizer"
+      ],
+      "isFeatured": false,
+      "title": "Image Cropper | ProToolBox",
+      "metaDescription": "Crop images to exact dimensions or preset aspect ratios.",
+      "keywords": "crop, trim, cut, image"
+    },
+    "image-rotator": {
+      "id": "tool-image-rotator",
+      "slug": "image-rotator",
+      "name": "Image Rotator",
+      "category": "image",
+      "description": "Rotate images by any angle.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp"
+      ],
+      "outputFormats": [
+        "jpg",
+        "png",
+        "webp"
+      ],
+      "relatedTools": [
+        "image-flipper"
+      ],
+      "isFeatured": false,
+      "title": "Image Rotator | ProToolBox",
+      "metaDescription": "Rotate images by 90°, 180°, 270°, or any custom angle.",
+      "keywords": "rotate, image, angle, turn"
+    },
+    "image-flipper": {
+      "id": "tool-image-flipper",
+      "slug": "image-flipper",
+      "name": "Image Flipper",
+      "category": "image",
+      "description": "Flip images horizontally or vertically.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp"
+      ],
+      "outputFormats": [
+        "jpg",
+        "png",
+        "webp"
+      ],
+      "relatedTools": [
+        "image-rotator"
+      ],
+      "isFeatured": false,
+      "title": "Image Flipper | ProToolBox",
+      "metaDescription": "Flip images horizontally or vertically.",
+      "keywords": "flip, mirror, horizontal, vertical, image"
+    },
+    "image-metadata-viewer": {
+      "id": "tool-image-metadata-viewer",
+      "slug": "image-metadata-viewer",
+      "name": "Image Metadata Viewer",
+      "category": "image",
+      "description": "View EXIF and other metadata from image files.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "gif"
+      ],
+      "outputFormats": [],
+      "relatedTools": [
+        "image-dimensions-checker"
+      ],
+      "isFeatured": false,
+      "title": "Image Metadata Viewer | ProToolBox",
+      "metaDescription": "View image metadata including dimensions, file size, type, and EXIF data.",
+      "keywords": "exif, metadata, info, image, details"
+    },
+    "image-dimensions-checker": {
+      "id": "tool-image-dimensions-checker",
+      "slug": "image-dimensions-checker",
+      "name": "Image Dimensions Checker",
+      "category": "image",
+      "description": "Check the exact width and height of any image.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "gif",
+        "bmp",
+        "svg"
+      ],
+      "outputFormats": [],
+      "relatedTools": [
+        "image-metadata-viewer"
+      ],
+      "isFeatured": false,
+      "title": "Image Dimensions Checker | ProToolBox",
+      "metaDescription": "Quickly check the width, height, and aspect ratio of any image file.",
+      "keywords": "dimensions, width, height, size, image, resolution"
+    },
+    "image-to-base64": {
+      "id": "tool-image-to-base64",
+      "slug": "image-to-base64",
+      "name": "Image to Base64",
+      "category": "image",
+      "description": "Convert images to Base64 encoded strings.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "gif",
+        "svg"
+      ],
+      "outputFormats": [],
+      "relatedTools": [
+        "base64-to-image"
+      ],
+      "isFeatured": false,
+      "title": "Image to Base64 Converter | ProToolBox",
+      "metaDescription": "Convert any image to a Base64 encoded string for embedding in code.",
+      "keywords": "base64, encode, image, data uri"
+    },
+    "base64-to-image": {
+      "id": "tool-base64-to-image",
+      "slug": "base64-to-image",
+      "name": "Base64 to Image",
+      "category": "image",
+      "description": "Convert Base64 strings back to downloadable images.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [
+        "png",
+        "jpg"
+      ],
+      "relatedTools": [
+        "image-to-base64"
+      ],
+      "isFeatured": false,
+      "title": "Base64 to Image Converter | ProToolBox",
+      "metaDescription": "Convert Base64 encoded strings to downloadable image files.",
+      "keywords": "base64, decode, image, convert"
+    },
+    "favicon-generator": {
+      "id": "tool-favicon-generator",
+      "slug": "favicon-generator",
+      "name": "Favicon Generator",
+      "category": "image",
+      "description": "Generate favicons in multiple sizes from an image.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp"
+      ],
+      "outputFormats": [
+        "png",
+        "ico"
+      ],
+      "relatedTools": [
+        "image-resizer"
+      ],
+      "isFeatured": false,
+      "title": "Favicon Generator | ProToolBox",
+      "metaDescription": "Generate favicon images in all standard sizes from a single image.",
+      "keywords": "favicon, icon, website, generate"
+    },
+    "csv-to-json": {
+      "id": "tool-csv-to-json",
+      "slug": "csv-to-json",
+      "name": "CSV to JSON",
+      "category": "converter",
+      "description": "Convert CSV data to JSON format.",
+      "longDescription": "",
+      "inputFormats": [
+        "csv"
+      ],
+      "outputFormats": [
+        "json"
+      ],
+      "relatedTools": [
+        "json-to-csv"
+      ],
+      "isFeatured": false,
+      "title": "CSV to JSON Converter | ProToolBox",
+      "metaDescription": "Convert CSV data to JSON format instantly in your browser.",
+      "keywords": "csv, json, convert, data"
+    },
+    "json-to-csv": {
+      "id": "tool-json-to-csv",
+      "slug": "json-to-csv",
+      "name": "JSON to CSV",
+      "category": "converter",
+      "description": "Convert JSON arrays to CSV format.",
+      "longDescription": "",
+      "inputFormats": [
+        "json"
+      ],
+      "outputFormats": [
+        "csv"
+      ],
+      "relatedTools": [
+        "csv-to-json"
+      ],
+      "isFeatured": false,
+      "title": "JSON to CSV Converter | ProToolBox",
+      "metaDescription": "Convert JSON arrays to downloadable CSV files.",
+      "keywords": "json, csv, convert, data, spreadsheet"
+    },
+    "json-formatter": {
+      "id": "tool-json-formatter",
+      "slug": "json-formatter",
+      "name": "JSON Formatter",
+      "category": "converter",
+      "description": "Format and beautify JSON with syntax highlighting.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "json-validator"
+      ],
+      "isFeatured": true,
+      "title": "JSON Formatter & Beautifier | ProToolBox",
+      "metaDescription": "Format, beautify, and validate JSON with syntax highlighting.",
+      "keywords": "json, format, beautify, pretty, print, indent"
+    },
+    "json-validator": {
+      "id": "tool-json-validator",
+      "slug": "json-validator",
+      "name": "JSON Validator",
+      "category": "converter",
+      "description": "Validate JSON syntax and find errors.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "json-formatter"
+      ],
+      "isFeatured": false,
+      "title": "JSON Validator | ProToolBox",
+      "metaDescription": "Validate JSON syntax and find parsing errors with clear messages.",
+      "keywords": "json, validate, check, syntax, error"
+    },
+    "markdown-to-html": {
+      "id": "tool-markdown-to-html",
+      "slug": "markdown-to-html",
+      "name": "Markdown to HTML",
+      "category": "converter",
+      "description": "Convert Markdown text to HTML with live preview.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "html-to-text"
+      ],
+      "isFeatured": false,
+      "title": "Markdown to HTML Converter | ProToolBox",
+      "metaDescription": "Convert Markdown to HTML with live preview and copy functionality.",
+      "keywords": "markdown, html, convert, preview, md"
+    },
+    "html-to-text": {
+      "id": "tool-html-to-text",
+      "slug": "html-to-text",
+      "name": "HTML to Plain Text",
+      "category": "converter",
+      "description": "Strip HTML tags and extract plain text.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "markdown-to-html"
+      ],
+      "isFeatured": false,
+      "title": "HTML to Plain Text | ProToolBox",
+      "metaDescription": "Strip HTML tags and extract clean plain text.",
+      "keywords": "html, text, strip, tags, plain"
+    },
+    "yaml-to-json": {
+      "id": "tool-yaml-to-json",
+      "slug": "yaml-to-json",
+      "name": "YAML to JSON",
+      "category": "converter",
+      "description": "Convert YAML to JSON format.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "json-formatter"
+      ],
+      "isFeatured": false,
+      "title": "YAML to JSON Converter | ProToolBox",
+      "metaDescription": "Convert YAML configuration files to JSON format.",
+      "keywords": "yaml, json, convert, config"
+    },
+    "base64-encoder-decoder": {
+      "id": "tool-base64-encoder-decoder",
+      "slug": "base64-encoder-decoder",
+      "name": "Base64 Encoder/Decoder",
+      "category": "converter",
+      "description": "Encode text to Base64 or decode Base64 to text.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "url-encoder-decoder"
+      ],
+      "isFeatured": false,
+      "title": "Base64 Encoder & Decoder | ProToolBox",
+      "metaDescription": "Encode text to Base64 or decode Base64 strings.",
+      "keywords": "base64, encode, decode, text, convert"
+    },
+    "url-encoder-decoder": {
+      "id": "tool-url-encoder-decoder",
+      "slug": "url-encoder-decoder",
+      "name": "URL Encoder/Decoder",
+      "category": "converter",
+      "description": "Encode or decode URLs and URL components.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "base64-encoder-decoder"
+      ],
+      "isFeatured": false,
+      "title": "URL Encoder & Decoder | ProToolBox",
+      "metaDescription": "Encode or decode URL strings and components.",
+      "keywords": "url, encode, decode, percent, uri"
+    },
+    "file-hash-generator": {
+      "id": "tool-file-hash-generator",
+      "slug": "file-hash-generator",
+      "name": "File Hash Generator",
+      "category": "converter",
+      "description": "Generate MD5, SHA-1, and SHA-256 hashes of files.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [],
+      "isFeatured": false,
+      "title": "File Hash Generator | ProToolBox",
+      "metaDescription": "Generate MD5, SHA-1, and SHA-256 checksums for any file.",
+      "keywords": "hash, md5, sha, sha256, checksum, file"
+    },
+    "mime-type-checker": {
+      "id": "tool-mime-type-checker",
+      "slug": "mime-type-checker",
+      "name": "MIME Type Checker",
+      "category": "converter",
+      "description": "Detect the MIME type of uploaded files.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "file-hash-generator"
+      ],
+      "isFeatured": false,
+      "title": "MIME Type Checker | ProToolBox",
+      "metaDescription": "Upload a file to detect its MIME type.",
+      "keywords": "mime, type, file, content-type, detect"
+    },
+    "srt-to-vtt": {
+      "id": "tool-srt-to-vtt",
+      "slug": "srt-to-vtt",
+      "name": "SRT to VTT Converter",
+      "category": "subtitle",
+      "description": "Convert SubRip (.srt) subtitle files to WebVTT (.vtt) format.",
+      "longDescription": "",
+      "inputFormats": [
+        "srt"
+      ],
+      "outputFormats": [
+        "vtt"
+      ],
+      "relatedTools": [
+        "vtt-to-srt",
+        "subtitle-timestamp-shifter"
+      ],
+      "isFeatured": true,
+      "title": "SRT to VTT Converter | ProToolBox",
+      "metaDescription": "Convert SRT subtitle files to WebVTT format for HTML5 video.",
+      "keywords": "srt, vtt, subtitle, convert, webvtt"
+    },
+    "vtt-to-srt": {
+      "id": "tool-vtt-to-srt",
+      "slug": "vtt-to-srt",
+      "name": "VTT to SRT Converter",
+      "category": "subtitle",
+      "description": "Convert WebVTT (.vtt) files to SubRip (.srt) format.",
+      "longDescription": "",
+      "inputFormats": [
+        "vtt"
+      ],
+      "outputFormats": [
+        "srt"
+      ],
+      "relatedTools": [
+        "srt-to-vtt"
+      ],
+      "isFeatured": false,
+      "title": "VTT to SRT Converter | ProToolBox",
+      "metaDescription": "Convert WebVTT subtitle files to SRT format.",
+      "keywords": "vtt, srt, subtitle, convert"
+    },
+    "subtitle-timestamp-shifter": {
+      "id": "tool-subtitle-timestamp-shifter",
+      "slug": "subtitle-timestamp-shifter",
+      "name": "Subtitle Timestamp Shifter",
+      "category": "subtitle",
+      "description": "Shift all subtitle timestamps by a given offset.",
+      "longDescription": "",
+      "inputFormats": [
+        "srt",
+        "vtt"
+      ],
+      "outputFormats": [
+        "srt",
+        "vtt"
+      ],
+      "relatedTools": [
+        "srt-to-vtt"
+      ],
+      "isFeatured": false,
+      "title": "Subtitle Timestamp Shifter | ProToolBox",
+      "metaDescription": "Shift subtitle timestamps forward or backward to sync with video.",
+      "keywords": "subtitle, timestamp, shift, sync, offset, delay"
+    },
+    "qr-code-generator": {
+      "id": "tool-qr-code-generator",
+      "slug": "qr-code-generator",
+      "name": "QR Code Generator",
+      "category": "creator",
+      "description": "Generate QR codes from text, URLs, or other data.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "qr-code-reader"
+      ],
+      "isFeatured": true,
+      "title": "QR Code Generator — Free Online | ProToolBox",
+      "metaDescription": "Generate customizable QR codes from text, URLs, or data. Download in PNG format.",
+      "keywords": "qr, code, generate, barcode, scan"
+    },
+    "qr-code-reader": {
+      "id": "tool-qr-code-reader",
+      "slug": "qr-code-reader",
+      "name": "QR Code Reader",
+      "category": "creator",
+      "description": "Read and decode QR codes from uploaded images.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "png",
+        "webp"
+      ],
+      "outputFormats": [],
+      "relatedTools": [
+        "qr-code-generator"
+      ],
+      "isFeatured": false,
+      "title": "QR Code Reader | ProToolBox",
+      "metaDescription": "Upload an image containing a QR code to decode its contents.",
+      "keywords": "qr, code, read, scan, decode"
+    },
+    "social-media-image-resizer": {
+      "id": "tool-social-media-image-resizer",
+      "slug": "social-media-image-resizer",
+      "name": "Social Media Image Resizer",
+      "category": "creator",
+      "description": "Resize images to standard social media dimensions.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp"
+      ],
+      "outputFormats": [
+        "jpg",
+        "png"
+      ],
+      "relatedTools": [
+        "image-resizer"
+      ],
+      "isFeatured": false,
+      "title": "Social Media Image Resizer | ProToolBox",
+      "metaDescription": "Resize images to the right dimensions for Instagram, Facebook, Twitter, and more.",
+      "keywords": "social media, resize, instagram, facebook, twitter, linkedin"
+    },
+    "open-graph-preview": {
+      "id": "tool-open-graph-preview",
+      "slug": "open-graph-preview",
+      "name": "Open Graph Preview",
+      "category": "creator",
+      "description": "Preview how your URL will appear when shared on social media.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "meta-title-preview"
+      ],
+      "isFeatured": false,
+      "title": "Open Graph Preview Generator | ProToolBox",
+      "metaDescription": "Preview how your page will look when shared on social media.",
+      "keywords": "open graph, og, preview, social, share, facebook"
+    },
+    "meta-title-preview": {
+      "id": "tool-meta-title-preview",
+      "slug": "meta-title-preview",
+      "name": "Meta Title & Description Preview",
+      "category": "seo",
+      "description": "Preview how your page title and description appear in search results.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "serp-preview",
+        "url-slug-generator"
+      ],
+      "isFeatured": true,
+      "title": "Meta Title & Description Preview | ProToolBox",
+      "metaDescription": "Preview your meta title and description as they appear in Google search results.",
+      "keywords": "meta, title, description, serp, preview, seo"
+    },
+    "serp-preview": {
+      "id": "tool-serp-preview",
+      "slug": "serp-preview",
+      "name": "SERP Snippet Preview",
+      "category": "seo",
+      "description": "Simulate how your page appears in Google search results.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "meta-title-preview"
+      ],
+      "isFeatured": false,
+      "title": "SERP Snippet Preview | ProToolBox",
+      "metaDescription": "See a simulated preview of your page in Google search results.",
+      "keywords": "serp, snippet, google, preview, search"
+    },
+    "robots-txt-generator": {
+      "id": "tool-robots-txt-generator",
+      "slug": "robots-txt-generator",
+      "name": "Robots.txt Generator",
+      "category": "seo",
+      "description": "Generate a robots.txt file for your website.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "xml-sitemap-generator"
+      ],
+      "isFeatured": false,
+      "title": "Robots.txt Generator | ProToolBox",
+      "metaDescription": "Generate a robots.txt file to control search engine crawling.",
+      "keywords": "robots, txt, crawl, seo, search engine"
+    },
+    "xml-sitemap-generator": {
+      "id": "tool-xml-sitemap-generator",
+      "slug": "xml-sitemap-generator",
+      "name": "XML Sitemap Generator",
+      "category": "seo",
+      "description": "Create an XML sitemap for search engine submission.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "robots-txt-generator"
+      ],
+      "isFeatured": false,
+      "title": "XML Sitemap Generator | ProToolBox",
+      "metaDescription": "Create an XML sitemap to help search engines discover your pages.",
+      "keywords": "sitemap, xml, seo, index, search engine"
+    },
+    "url-slug-generator": {
+      "id": "tool-url-slug-generator",
+      "slug": "url-slug-generator",
+      "name": "URL Slug Generator",
+      "category": "seo",
+      "description": "Convert text into SEO-friendly URL slugs.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "meta-title-preview"
+      ],
+      "isFeatured": false,
+      "title": "URL Slug Generator | ProToolBox",
+      "metaDescription": "Convert any text into a clean, SEO-friendly URL slug.",
+      "keywords": "slug, url, seo, permalink, friendly"
+    },
+    "utm-builder": {
+      "id": "tool-utm-builder",
+      "slug": "utm-builder",
+      "name": "UTM Link Builder",
+      "category": "seo",
+      "description": "Build UTM-tagged URLs for campaign tracking.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "url-slug-generator"
+      ],
+      "isFeatured": true,
+      "title": "UTM Link Builder | ProToolBox",
+      "metaDescription": "Create UTM-tagged URLs for marketing campaign tracking in Google Analytics.",
+      "keywords": "utm, tracking, campaign, link, analytics, google analytics"
+    },
+    "json-ld-generator": {
+      "id": "tool-json-ld-generator",
+      "slug": "json-ld-generator",
+      "name": "JSON-LD Schema Generator",
+      "category": "seo",
+      "description": "Generate JSON-LD structured data for SEO.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "open-graph-tag-generator"
+      ],
+      "isFeatured": false,
+      "title": "JSON-LD Schema Generator | ProToolBox",
+      "metaDescription": "Generate JSON-LD structured data markup for rich search results.",
+      "keywords": "json-ld, schema, structured data, seo, rich results"
+    },
+    "open-graph-tag-generator": {
+      "id": "tool-open-graph-tag-generator",
+      "slug": "open-graph-tag-generator",
+      "name": "Open Graph Tag Generator",
+      "category": "seo",
+      "description": "Generate Open Graph meta tags for social sharing.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "meta-title-preview"
+      ],
+      "isFeatured": false,
+      "title": "Open Graph Tag Generator | ProToolBox",
+      "metaDescription": "Generate Open Graph meta tags to control how your page appears when shared.",
+      "keywords": "open graph, og, tags, social, meta, facebook"
+    },
+    "heading-structure-analyzer": {
+      "id": "tool-heading-structure-analyzer",
+      "slug": "heading-structure-analyzer",
+      "name": "Heading Structure Analyzer",
+      "category": "seo",
+      "description": "Analyze HTML heading hierarchy for SEO best practices.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "readability-checker"
+      ],
+      "isFeatured": false,
+      "title": "Heading Structure Analyzer | ProToolBox",
+      "metaDescription": "Analyze your page heading hierarchy for SEO best practices.",
+      "keywords": "heading, h1, h2, hierarchy, structure, seo"
+    },
+    "readability-checker": {
+      "id": "tool-readability-checker",
+      "slug": "readability-checker",
+      "name": "Readability Checker",
+      "category": "seo",
+      "description": "Check the readability score of your text content.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "word-counter"
+      ],
+      "isFeatured": false,
+      "title": "Readability Checker | ProToolBox",
+      "metaDescription": "Analyze text readability with Flesch Reading Ease and other metrics.",
+      "keywords": "readability, flesch, reading, level, score"
+    },
+    "word-counter": {
+      "id": "tool-word-counter",
+      "slug": "word-counter",
+      "name": "Word Counter",
+      "category": "productivity",
+      "description": "Count words, characters, sentences, and paragraphs in any text.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "character-counter",
+        "case-converter"
+      ],
+      "isFeatured": true,
+      "title": "Word Counter — Count Words & Characters | ProToolBox",
+      "metaDescription": "Count words, characters, sentences, and paragraphs in your text. Free online tool.",
+      "keywords": "word, count, character, text, letter"
+    },
+    "character-counter": {
+      "id": "tool-character-counter",
+      "slug": "character-counter",
+      "name": "Character Counter",
+      "category": "productivity",
+      "description": "Count characters with and without spaces.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "word-counter"
+      ],
+      "isFeatured": false,
+      "title": "Character Counter | ProToolBox",
+      "metaDescription": "Count characters with and without spaces.",
+      "keywords": "character, count, length, text"
+    },
+    "case-converter": {
+      "id": "tool-case-converter",
+      "slug": "case-converter",
+      "name": "Case Converter",
+      "category": "productivity",
+      "description": "Convert text between uppercase, lowercase, title case, and more.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "word-counter"
+      ],
+      "isFeatured": false,
+      "title": "Case Converter | ProToolBox",
+      "metaDescription": "Convert text to uppercase, lowercase, title case, sentence case, and more.",
+      "keywords": "case, upper, lower, title, convert, text"
+    },
+    "remove-duplicate-lines": {
+      "id": "tool-remove-duplicate-lines",
+      "slug": "remove-duplicate-lines",
+      "name": "Remove Duplicate Lines",
+      "category": "productivity",
+      "description": "Remove duplicate lines from text.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "text-sorter"
+      ],
+      "isFeatured": false,
+      "title": "Remove Duplicate Lines | ProToolBox",
+      "metaDescription": "Remove duplicate lines from any text. Keep unique lines only.",
+      "keywords": "duplicate, remove, unique, lines, text, deduplicate"
+    },
+    "text-diff-checker": {
+      "id": "tool-text-diff-checker",
+      "slug": "text-diff-checker",
+      "name": "Text Diff Checker",
+      "category": "productivity",
+      "description": "Compare two texts and highlight the differences.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "word-counter"
+      ],
+      "isFeatured": false,
+      "title": "Text Diff Checker | ProToolBox",
+      "metaDescription": "Compare two pieces of text and see the differences highlighted.",
+      "keywords": "diff, compare, difference, text, merge"
+    },
+    "text-sorter": {
+      "id": "tool-text-sorter",
+      "slug": "text-sorter",
+      "name": "Text Sorter",
+      "category": "productivity",
+      "description": "Sort lines of text alphabetically, numerically, or randomly.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "remove-duplicate-lines"
+      ],
+      "isFeatured": false,
+      "title": "Text Sorter | ProToolBox",
+      "metaDescription": "Sort lines alphabetically, numerically, or in reverse.",
+      "keywords": "sort, alphabetical, lines, order, text"
+    },
+    "lorem-ipsum-generator": {
+      "id": "tool-lorem-ipsum-generator",
+      "slug": "lorem-ipsum-generator",
+      "name": "Lorem Ipsum Generator",
+      "category": "productivity",
+      "description": "Generate placeholder text for design and development.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "word-counter"
+      ],
+      "isFeatured": false,
+      "title": "Lorem Ipsum Generator | ProToolBox",
+      "metaDescription": "Generate lorem ipsum placeholder text in paragraphs, sentences, or words.",
+      "keywords": "lorem, ipsum, placeholder, dummy, text"
+    },
+    "password-generator": {
+      "id": "tool-password-generator",
+      "slug": "password-generator",
+      "name": "Password Generator",
+      "category": "productivity",
+      "description": "Generate strong, random passwords with custom options.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "uuid-generator"
+      ],
+      "isFeatured": false,
+      "title": "Password Generator | ProToolBox",
+      "metaDescription": "Generate strong, secure random passwords with customizable options.",
+      "keywords": "password, generate, random, secure, strong"
+    },
+    "uuid-generator": {
+      "id": "tool-uuid-generator",
+      "slug": "uuid-generator",
+      "name": "UUID Generator",
+      "category": "productivity",
+      "description": "Generate random UUIDs (v4).",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "password-generator"
+      ],
+      "isFeatured": false,
+      "title": "UUID Generator | ProToolBox",
+      "metaDescription": "Generate random UUID v4 identifiers.",
+      "keywords": "uuid, guid, unique, id, generate"
+    },
+    "color-picker": {
+      "id": "tool-color-picker",
+      "slug": "color-picker",
+      "name": "Color Picker",
+      "category": "productivity",
+      "description": "Pick colors and convert between HEX, RGB, and HSL.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "color-converter"
+      ],
+      "isFeatured": false,
+      "title": "Color Picker & Converter | ProToolBox",
+      "metaDescription": "Pick colors and convert between HEX, RGB, and HSL formats.",
+      "keywords": "color, picker, hex, rgb, hsl, palette"
+    },
+    "color-converter": {
+      "id": "tool-color-converter",
+      "slug": "color-converter",
+      "name": "Color Converter",
+      "category": "productivity",
+      "description": "Convert colors between HEX, RGB, and HSL formats.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "color-picker"
+      ],
+      "isFeatured": false,
+      "title": "Color Converter | ProToolBox",
+      "metaDescription": "Convert colors between HEX, RGB, and HSL.",
+      "keywords": "color, convert, hex, rgb, hsl"
+    },
+    "percentage-calculator": {
+      "id": "tool-percentage-calculator",
+      "slug": "percentage-calculator",
+      "name": "Percentage Calculator",
+      "category": "productivity",
+      "description": "Calculate percentages, increases, and decreases.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "discount-calculator"
+      ],
+      "isFeatured": false,
+      "title": "Percentage Calculator | ProToolBox",
+      "metaDescription": "Calculate percentages, percentage changes, and more.",
+      "keywords": "percentage, percent, calculate, math"
+    },
+    "discount-calculator": {
+      "id": "tool-discount-calculator",
+      "slug": "discount-calculator",
+      "name": "Discount Calculator",
+      "category": "productivity",
+      "description": "Calculate discounted prices and savings.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "percentage-calculator"
+      ],
+      "isFeatured": false,
+      "title": "Discount Calculator | ProToolBox",
+      "metaDescription": "Calculate the discounted price and amount saved.",
+      "keywords": "discount, sale, price, savings, calculate"
+    },
+    "age-calculator": {
+      "id": "tool-age-calculator",
+      "slug": "age-calculator",
+      "name": "Age Calculator",
+      "category": "productivity",
+      "description": "Calculate exact age from a date of birth.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "date-difference-calculator"
+      ],
+      "isFeatured": false,
+      "title": "Age Calculator | ProToolBox",
+      "metaDescription": "Calculate your exact age in years, months, and days.",
+      "keywords": "age, birthday, date, calculate, years"
+    },
+    "date-difference-calculator": {
+      "id": "tool-date-difference-calculator",
+      "slug": "date-difference-calculator",
+      "name": "Date Difference Calculator",
+      "category": "productivity",
+      "description": "Calculate the difference between two dates.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "age-calculator"
+      ],
+      "isFeatured": false,
+      "title": "Date Difference Calculator | ProToolBox",
+      "metaDescription": "Calculate the number of days, months, and years between two dates.",
+      "keywords": "date, difference, days, between, calculate"
+    },
+    "number-base-converter": {
+      "id": "tool-number-base-converter",
+      "slug": "number-base-converter",
+      "name": "Number Base Converter",
+      "category": "productivity",
+      "description": "Convert numbers between binary, decimal, hex, and octal.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [],
+      "isFeatured": false,
+      "title": "Number Base Converter | ProToolBox",
+      "metaDescription": "Convert numbers between binary, decimal, hexadecimal, and octal bases.",
+      "keywords": "binary, decimal, hex, octal, convert, number, base"
+    },
+    "random-number-generator": {
+      "id": "tool-random-number-generator",
+      "slug": "random-number-generator",
+      "name": "Random Number Generator",
+      "category": "productivity",
+      "description": "Generate random numbers within a specified range.",
+      "longDescription": "",
+      "inputFormats": [],
+      "outputFormats": [],
+      "relatedTools": [
+        "password-generator"
+      ],
+      "isFeatured": false,
+      "title": "Random Number Generator | ProToolBox",
+      "metaDescription": "Generate random numbers within any range.",
+      "keywords": "random, number, generate, dice, range"
+    },
+    "background-remover": {
+      "id": "tool-background-remover",
+      "slug": "background-remover",
+      "name": "Background Remover",
+      "category": "image",
+      "description": "Remove image background instantly in your browser — no uploads, 100% private.",
+      "longDescription": "",
+      "inputFormats": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp"
+      ],
+      "outputFormats": [
+        "png"
+      ],
+      "relatedTools": [
+        "image-compressor",
+        "image-resizer"
+      ],
+      "isFeatured": true,
+      "title": "Background Remover — Free AI Image Background Remove | ProToolBox",
+      "metaDescription": "Remove image background for free in your browser using AI. No upload to server, 100% private. Download transparent PNG instantly.",
+      "keywords": "background, remove, transparent, png, cut, eraser, ai, image"
+    },
+    "html-to-word": {
+      "id": "tool-html-to-word",
+      "slug": "html-to-word",
+      "name": "HTML to Word Converter",
+      "category": "converter",
+      "description": "Convert HTML to Word (DOCX) or edit rich text in a visual WYSIWYG editor with live HTML sync.",
+      "longDescription": "",
+      "inputFormats": [
+        "html"
+      ],
+      "outputFormats": [
+        "docx",
+        "html"
+      ],
+      "relatedTools": [
+        "markdown-to-html",
+        "html-to-text"
+      ],
+      "isFeatured": false,
+      "title": "HTML to Word Converter — Free WYSIWYG Editor | ProToolBox",
+      "metaDescription": "Convert HTML to Word DOCX or use the visual WYSIWYG editor with live HTML sync. Download as DOCX or HTML instantly — no server, 100% free.",
+      "keywords": "html, word, docx, convert, editor, wysiwyg, rich text, document"
+    }
+  }
+}

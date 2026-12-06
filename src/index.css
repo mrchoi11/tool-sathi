@@ -776,3 +776,210 @@ input, textarea, select {
     font-size: 0.95rem;
   }
 }
+
+/* Pre-rendered SSR Shell (visible immediately before React hydrates) */
+.ssr-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #f8faff;
+  color: #0f172a;
+}
+
+.ssr-container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.ssr-header {
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.9rem 0;
+}
+
+.ssr-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.ssr-brand {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #4f46e5;
+}
+
+.ssr-nav {
+  display: flex;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.ssr-nav a {
+  color: #334155;
+}
+
+.ssr-main {
+  flex: 1;
+  padding-top: 2rem;
+  padding-bottom: 3rem;
+}
+
+.ssr-breadcrumb {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin-bottom: 1rem;
+}
+
+.ssr-hero {
+  margin-bottom: 2rem;
+}
+
+.ssr-hero h1 {
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.2;
+  margin-bottom: 0.75rem;
+}
+
+.ssr-hero p,
+.ssr-lead {
+  font-size: 1.05rem;
+  color: #475569;
+  max-width: 780px;
+  margin-bottom: 1rem;
+}
+
+.ssr-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ssr-btn {
+  display: inline-block;
+  padding: 0.65rem 1.25rem;
+  border-radius: 9999px;
+  background: #4f46e5;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.ssr-btn-secondary {
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+}
+
+.ssr-section {
+  margin: 2rem 0;
+}
+
+.ssr-section h2 {
+  font-size: 1.35rem;
+  margin-bottom: 0.9rem;
+}
+
+.ssr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.ssr-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.ssr-card h2,
+.ssr-card h3 {
+  font-size: 1.02rem;
+  margin-bottom: 0.4rem;
+}
+
+.ssr-card p {
+  font-size: 0.88rem;
+  color: #475569;
+}
+
+.ssr-blog-img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 0.75rem;
+}
+
+.ssr-meta {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-bottom: 0.5rem;
+}
+
+.ssr-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ssr-pill {
+  background: #eef2ff;
+  color: #4338ca;
+  padding: 0.25rem 0.7rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.ssr-article-body {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.5rem;
+  line-height: 1.75;
+}
+
+.ssr-callout {
+  background: #f0fdfa;
+  border-left: 4px solid #14b8a6;
+  padding: 1rem 1.25rem;
+  border-radius: 8px;
+  margin: 1rem 0 1.5rem;
+}
+
+.ssr-figure img {
+  width: 100%;
+  max-height: 460px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin: 1rem 0;
+}
+
+.ssr-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.5rem 1.25rem;
+  padding-left: 1.25rem;
+}
+
+.ssr-footer {
+  border-top: 1px solid #e2e8f0;
+  padding: 1.5rem 0;
+  background: #ffffff;
+}
+
+.ssr-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  font-size: 0.88rem;
+}

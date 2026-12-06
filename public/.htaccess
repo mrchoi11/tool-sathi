@@ -29,9 +29,9 @@
   RewriteRule ^api/?$ /api/terabox.php [QSA,L]
   RewriteRule ^api/(.*)$ /api/terabox.php [QSA,L]
 
-  # 4. SPA routing - all non-file requests go to index.html
+  # 4. SPA + Server-Rendered HTML Shell (Googlebot & fast initial crawl)
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . /index.html [L]
+  RewriteRule . /api/ssr.php [L]
 </IfModule>

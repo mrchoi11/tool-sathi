@@ -115,7 +115,11 @@ export default function Navbar() {
                   <Link
                     key={link.path}
                     to={link.path}
-                    className={`navbar-link ${location.pathname === link.path ? 'navbar-link-active' : ''}`}
+                    className={`navbar-link ${
+                      location.pathname === link.path || (link.path === '/blog' && location.pathname.startsWith('/blog'))
+                        ? `navbar-link-active${location.pathname.startsWith('/blog') ? ' navbar-link-blog-active' : ''}`
+                        : ''
+                    }`}
                   >
                     {link.label}
                   </Link>

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, Clock, Calendar, ArrowRight, BookOpen, ChevronLeft, ChevronRight, Play, Shield } from 'lucide-react';
-import { getPublishedPosts, formatBlogDate } from '../data/blogRegistry';
+import { getPublishedPosts, formatBlogDate, getCoverImageUrl } from '../data/blogRegistry';
 import type { BlogPost } from '../data/blogRegistry';
 import { usePageSeo } from '../hooks/usePageSeo';
 import WireBundle, { resolveCategoryStyle } from '../components/blog/WireBundle';
@@ -106,8 +106,14 @@ function FeaturedGuideCard({
   const authorAvatar = post.author?.avatar?.trim();
   const initial = authorName.charAt(0).toUpperCase() || 'A';
   const [avatarErr, setAvatarErr] = useState(!authorAvatar);
+  const coverSrc = getCoverImageUrl(post.coverImage, post.slug, post.updatedAt || post.publishedAt);
+  const [imgFailed, setImgFailed] = useState(!coverSrc);
   const dateStr = formatBlogDate(post.publishedAt, post.updatedAt);
   const catStyle = resolveCategoryStyle(post.category);
+
+  useEffect(() => {
+    setImgFailed(!coverSrc);
+  }, [coverSrc]);
 
   return (
     <div
@@ -122,14 +128,15 @@ function FeaturedGuideCard({
         className="featured-visual-frame"
         aria-label={post.title}
       >
-        {post.coverImage && post.coverImage.trim() !== '' ? (
+        {!imgFailed && coverSrc ? (
           <img
-            src={post.coverImage}
-            alt={post.title}
+            src={coverSrc}
+            alt={post.coverImageAlt || post.title}
             className="featured-visual-img"
             width="1200"
             height="630"
             loading="eager"
+            onError={() => setImgFailed(true)}
           />
         ) : (
           <BrandedCoverPlaceholder category={post.category} title={post.title} />
@@ -201,12 +208,17 @@ function TopRowCompactCard({
 }) {
   const tilt = useTilt(4);
   const catStyle = resolveCategoryStyle(post.category);
-  const [imgFailed, setImgFailed] = useState(!post.coverImage || post.coverImage.trim() === '');
+  const coverSrc = getCoverImageUrl(post.coverImage, post.slug, post.updatedAt || post.publishedAt);
+  const [imgFailed, setImgFailed] = useState(!coverSrc);
   const authorName = post.author?.name?.trim() || 'Admin';
   const authorAvatar = post.author?.avatar?.trim();
   const initial = authorName.charAt(0).toUpperCase() || 'A';
   const [avatarErr, setAvatarErr] = useState(!authorAvatar);
   const dateStr = formatBlogDate(post.publishedAt, post.updatedAt);
+
+  useEffect(() => {
+    setImgFailed(!coverSrc);
+  }, [coverSrc]);
 
   return (
     <div
@@ -217,10 +229,10 @@ function TopRowCompactCard({
       onMouseLeave={tilt.onMouseLeave}
     >
       <Link to={`/blog/${post.slug}`} className="top-compact-thumb" aria-label={post.title}>
-        {!imgFailed && post.coverImage ? (
+        {!imgFailed && coverSrc ? (
           <img
-            src={post.coverImage}
-            alt={post.title}
+            src={coverSrc}
+            alt={post.coverImageAlt || post.title}
             width="1200"
             height="630"
             loading="lazy"
@@ -400,12 +412,17 @@ function StandardThumbCard({
 }) {
   const tilt = useTilt(5);
   const catStyle = resolveCategoryStyle(post.category);
-  const [imgFailed, setImgFailed] = useState(!post.coverImage || post.coverImage.trim() === '');
+  const coverSrc = getCoverImageUrl(post.coverImage, post.slug, post.updatedAt || post.publishedAt);
+  const [imgFailed, setImgFailed] = useState(!coverSrc);
   const authorName = post.author?.name?.trim() || 'Admin';
   const authorAvatar = post.author?.avatar?.trim();
   const initial = authorName.charAt(0).toUpperCase() || 'A';
   const [avatarErr, setAvatarErr] = useState(!authorAvatar);
   const dateStr = formatBlogDate(post.publishedAt, post.updatedAt);
+
+  useEffect(() => {
+    setImgFailed(!coverSrc);
+  }, [coverSrc]);
 
   return (
     <div
@@ -429,10 +446,10 @@ function StandardThumbCard({
 
       <div className="node-card__inner">
         <Link to={`/blog/${post.slug}`} className="node-card__img-link">
-          {!imgFailed && post.coverImage ? (
+          {!imgFailed && coverSrc ? (
             <img
-              src={post.coverImage}
-              alt={post.title}
+              src={coverSrc}
+              alt={post.coverImageAlt || post.title}
               width="1200"
               height="630"
               loading="lazy"
@@ -866,11 +883,12 @@ export default function BlogPage() {
                   {currentGridPosts.map((post, idx) => {
                     const isStacked = idx === 1 || idx === 6;
                     const isAlternate = idx % 3 === 1;
-                    const isVideoPlayer = post.category.toLowerCase().includes('video') && (post.slug.includes('terabox-video-player') || idx === 0);
+                    const hasRealCover = Boolean(post.coverImage && post.coverImage.trim() !== '');
+                    const isVideoPlayer = !hasRealCover && post.category.toLowerCase().includes('video') && post.slug.includes('terabox-video-player');
 
                     return isVideoPlayer ? (
                       <TeraBoxPlayerCard
-                        key={`grid-${post.id}-${idx}`}
+                        key={`grid-${post.id}`}
                         post={post}
                         delay={idx * 30}
                         staggerY={isAlternate ? 10 : 0}
@@ -878,7 +896,7 @@ export default function BlogPage() {
                       />
                     ) : (
                       <StandardThumbCard
-                        key={`grid-${post.id}-${idx}`}
+                        key={`grid-${post.id}`}
                         post={post}
                         delay={idx * 30}
                         staggerY={isAlternate ? 10 : 0}

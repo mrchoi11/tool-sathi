@@ -175,6 +175,9 @@ export async function saveSeoEntry(entry: SeoMetadataEntry): Promise<void> {
 
   // 2. Persist to Firestore
   await setDoc(doc(db, COLLECTION, entry.id), payload, { merge: true });
+  if (typeof window !== 'undefined') {
+    fetch('/api/ssr.php?clear_cache=1').catch(() => {});
+  }
 }
 
 // Get SEO for specific page ID (with local cache check first)
@@ -228,7 +231,8 @@ export function applyDocumentSeo(
   title: string,
   description: string,
   keywords?: string,
-  canonicalUrl?: string
+  canonicalUrl?: string,
+  imageUrl?: string
 ) {
   if (title) {
     document.title = title;
@@ -246,6 +250,10 @@ export function applyDocumentSeo(
   }
   if (canonicalUrl) {
     setCanonicalUrl(canonicalUrl);
+  }
+  if (imageUrl && !imageUrl.startsWith('data:')) {
+    setMetaTag('property', 'og:image', imageUrl);
+    setMetaTag('property', 'twitter:image', imageUrl);
   }
 }
 

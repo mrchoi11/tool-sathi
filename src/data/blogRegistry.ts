@@ -54,6 +54,37 @@ export function calculateReadTime(content: string): string {
 
 const COLLECTION = "blog_posts";
 
+let cachedPostsPromise: Promise<BlogPost[]> | null = null;
+let cachedPostsData: BlogPost[] | null = null;
+let cachedPostsTs = 0;
+const POSTS_CACHE_TTL_MS = 15000;
+
+/**
+ * Resolves a clean HTTPS URL for cover images so massive 100KB+ base64 data URIs
+ * never bloat the DOM, JSON-LD, OpenGraph meta tags, or stall browser SEO extensions.
+ */
+export function getCoverImageUrl(
+  coverImage?: string,
+  slug?: string,
+  versionTag?: string,
+  absolute = false
+): string {
+  const raw = (coverImage || "").trim();
+  if (!raw) return "";
+  if (raw.startsWith("data:image/") && slug) {
+    // Only use PHP image endpoint in production or non-local environments
+    const isProd = import.meta.env.PROD || (typeof window !== "undefined" && !window.location.hostname.includes("localhost") && window.location.hostname !== "127.0.0.1");
+    if (isProd) {
+      const origin = absolute ? "https://protoolbox.in" : "";
+      const vHash = versionTag
+        ? `&v=${encodeURIComponent(versionTag.replace(/[^a-zA-Z0-9_-]/g, "").slice(-16))}`
+        : `&v=${raw.length}`;
+      return `${origin}/api/blog-image.php?slug=${encodeURIComponent(slug)}${vHash}`;
+    }
+  }
+  return raw;
+}
+
 export function formatBlogDate(publishedAt?: string, updatedAt?: string): string {
   if (updatedAt && publishedAt) {
     const pub = new Date(publishedAt).getTime();
@@ -76,57 +107,54 @@ export function formatBlogDate(publishedAt?: string, updatedAt?: string): string
 // ─── READ ────────────────────────────────────────────────────────────────────
 
 export async function getAllPosts(): Promise<BlogPost[]> {
-  try {
-    const fetchPromise = getDocs(collection(db, COLLECTION));
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Firestore fetch timeout")), 2500)
-    );
-    const snap = await Promise.race([fetchPromise, timeoutPromise]);
-    if (snap.empty) {
-      return INITIAL_POSTS;
-    }
-    const posts = snap.docs.map((d) => ({ id: d.id, ...d.data() } as BlogPost));
-    // Filter out dummy/test posts
-    const cleanPosts = posts.filter(
-      (p) =>
-        p.title &&
-        !p.title.toLowerCase().includes("ds dmsmksd") &&
-        !p.title.toLowerCase().includes("bhvgvg") &&
-        !p.title.toLowerCase().includes("hijiojio") &&
-        !p.title.toLowerCase().includes("1234567890")
-    );
-    return cleanPosts.sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
-  } catch (err) {
-    console.error("Error fetching all posts:", err);
-    return INITIAL_POSTS;
+  const now = Date.now();
+  if (cachedPostsData && now - cachedPostsTs < POSTS_CACHE_TTL_MS) {
+    return cachedPostsData;
   }
+  if (cachedPostsPromise) {
+    return cachedPostsPromise;
+  }
+
+  cachedPostsPromise = (async () => {
+    try {
+      const fetchPromise = getDocs(collection(db, COLLECTION));
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Firestore fetch timeout")), 3500)
+      );
+      const snap = await Promise.race([fetchPromise, timeoutPromise]);
+      if (snap.empty) {
+        cachedPostsData = INITIAL_POSTS;
+        cachedPostsTs = Date.now();
+        return INITIAL_POSTS;
+      }
+      const posts = snap.docs.map((d) => ({ id: d.id, ...d.data() } as BlogPost));
+      // Filter out dummy/test posts
+      const cleanPosts = posts.filter(
+        (p) =>
+          p.title &&
+          !p.title.toLowerCase().includes("ds dmsmksd") &&
+          !p.title.toLowerCase().includes("bhvgvg") &&
+          !p.title.toLowerCase().includes("hijiojio") &&
+          !p.title.toLowerCase().includes("1234567890")
+      );
+      const sorted = cleanPosts.sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
+      cachedPostsData = sorted;
+      cachedPostsTs = Date.now();
+      return sorted;
+    } catch (err) {
+      console.error("Error fetching all posts:", err);
+      return cachedPostsData || INITIAL_POSTS;
+    } finally {
+      cachedPostsPromise = null;
+    }
+  })();
+
+  return cachedPostsPromise;
 }
 
 export async function getPublishedPosts(): Promise<BlogPost[]> {
-  try {
-    const fetchPromise = getDocs(collection(db, COLLECTION));
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Firestore fetch timeout")), 2500)
-    );
-    const snap = await Promise.race([fetchPromise, timeoutPromise]);
-    if (snap.empty) {
-      return INITIAL_POSTS.filter((p) => p.status === "published");
-    }
-    const posts = snap.docs.map((d) => ({ id: d.id, ...d.data() } as BlogPost));
-    const published = posts.filter(
-      (p) =>
-        p.status === "published" &&
-        p.title &&
-        !p.title.toLowerCase().includes("ds dmsmksd") &&
-        !p.title.toLowerCase().includes("bhvgvg") &&
-        !p.title.toLowerCase().includes("hijiojio") &&
-        !p.title.toLowerCase().includes("1234567890")
-    );
-    return published.sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
-  } catch (err) {
-    console.error("Error fetching published posts:", err);
-    return INITIAL_POSTS.filter((p) => p.status === "published");
-  }
+  const all = await getAllPosts();
+  return all.filter((p) => p.status === "published");
 }
 
 export async function getPostBySlug(slug: string): Promise<BlogPost | undefined> {
@@ -159,21 +187,25 @@ export async function savePost(post: BlogPost): Promise<void> {
   );
 
   await Promise.race([savePromise, timeoutPromise]);
+  cachedPostsData = null;
   invalidateSitemapCache();
 }
 
 export async function deletePost(id: string): Promise<void> {
   await deleteDoc(doc(db, COLLECTION, id));
+  cachedPostsData = null;
   invalidateSitemapCache();
 }
 
 /**
- * Triggers instant sitemap cache invalidation on Hostinger so any added,
- * updated, or deleted blog posts are reflected in /post-sitemap.xml immediately.
+ * Triggers instant sitemap, SSR, and blog-image cache invalidation on Hostinger
+ * so any added, updated, or deleted blog posts reflect immediately.
  */
 function invalidateSitemapCache() {
   if (typeof window !== 'undefined') {
     fetch('/api/sitemap.php?clear_cache=1').catch(() => {});
+    fetch('/api/blog-image.php?clear_cache=1').catch(() => {});
+    fetch('/api/ssr.php?clear_cache=1').catch(() => {});
   }
 }
 

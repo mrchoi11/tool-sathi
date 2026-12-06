@@ -244,6 +244,8 @@ export default function WireBundle({
   const [isMobile, setIsMobile] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const isFirstMount = useRef(true);
+  const lastSigRef = useRef('');
+  const rafIdRef = useRef<number | null>(null);
 
   const compute = useCallback(() => {
     if (!containerRef.current) return;
@@ -252,7 +254,7 @@ export default function WireBundle({
     const w = wrap.clientWidth || window.innerWidth || 900;
 
     const mobile = window.innerWidth < 768 || w < 768;
-    setIsMobile(mobile);
+    setIsMobile((prev) => (prev === mobile ? prev : mobile));
 
     const grid = cardGridRef.current;
     if (!grid) return;
@@ -541,6 +543,12 @@ export default function WireBundle({
     const totalHeight = Math.max(endY + 30, rightWire ? rightWire.y2 + 20 : endY + 30);
     const totalWidth = mobile ? Math.min(w, wrapBox.width || w) : Math.max(w + 30, rightWire ? rightWire.x + 20 : w);
 
+    const sig = `${totalWidth}|${totalHeight}|${spineX}|${startY}|${endY}|${branchLines.length}|${nodes.length}|${pills.length}|${rightWire ? `${rightWire.x},${rightWire.y1},${rightWire.y2}` : ''}`;
+    if (sig === lastSigRef.current) {
+      return;
+    }
+    lastSigRef.current = sig;
+
     setState({
       hasCards: true,
       width: totalWidth,
@@ -555,21 +563,32 @@ export default function WireBundle({
     });
   }, [containerRef, cardGridRef, sidebarRef, showTopRow]);
 
+  const scheduleCompute = useCallback(() => {
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+    }
+    rafIdRef.current = requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      compute();
+    });
+  }, [compute]);
+
   const depsKey = `${currentPage}-${selectedCategory}-${searchQuery}-${posts.map((p) => p.id).join(',')}-${showTopRow}`;
 
   // Initial mount: compute immediately
   useEffect(() => {
-    compute();
-    const t1 = setTimeout(compute, 60);
-    const t2 = setTimeout(compute, 200);
-    const t3 = setTimeout(compute, 500);
+    scheduleCompute();
+    const t1 = setTimeout(scheduleCompute, 80);
+    const t2 = setTimeout(scheduleCompute, 260);
 
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
-      clearTimeout(t3);
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+      }
     };
-  }, [compute]);
+  }, [scheduleCompute]);
 
   // Page / Filter change: fade out (150ms), recompute fresh rects, fade in (250ms)
   useEffect(() => {
@@ -581,35 +600,36 @@ export default function WireBundle({
     setIsVisible(false);
 
     const t1 = setTimeout(() => {
-      compute();
+      scheduleCompute();
       setIsVisible(true);
     }, 150);
 
     const t2 = setTimeout(() => {
-      compute();
+      scheduleCompute();
     }, 350);
 
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [depsKey, compute]);
+  }, [depsKey, scheduleCompute]);
 
-  // Window resize & ResizeObserver listeners
+  // Window resize & ResizeObserver listeners (only observe content boxes, not wrapper)
   useEffect(() => {
-    const handleResize = () => compute();
-    window.addEventListener('resize', handleResize);
+    window.addEventListener('resize', scheduleCompute, { passive: true });
 
-    const ro = new ResizeObserver(() => compute());
-    if (containerRef.current) ro.observe(containerRef.current);
+    const ro = new ResizeObserver(() => scheduleCompute());
     if (cardGridRef.current) ro.observe(cardGridRef.current);
     if (sidebarRef?.current) ro.observe(sidebarRef.current);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('resize', scheduleCompute);
       ro.disconnect();
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+      }
     };
-  }, [compute, containerRef, cardGridRef, sidebarRef]);
+  }, [scheduleCompute, cardGridRef, sidebarRef]);
 
   const { hasCards, width, height, spineX, startY, endY, branchLines, nodes, pills, rightWire } = state;
 
@@ -711,7 +731,6 @@ export default function WireBundle({
                   fill="none"
                   className="wire-flowing-pulse"
                   style={{ animationDuration: `${s.dur}s` }}
-                  filter="url(#wbGlowTeal)"
                 />
               )}
             </g>
@@ -754,7 +773,6 @@ export default function WireBundle({
               fill="#ffffff"
               stroke={node.stroke}
               strokeWidth="2.2"
-              filter="url(#wbGlowTeal)"
             />
             <circle cx={node.cx} cy={node.cy} r={node.r * 0.45} fill={node.fillInner} />
             <circle cx={node.cx} cy={node.cy} r={node.r * 0.18} fill="#ffffff" />
