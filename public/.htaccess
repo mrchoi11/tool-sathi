@@ -53,7 +53,8 @@ Options -Indexes
   RewriteRule ^tool-sitemap\.xml$ /api/sitemap.php?type=tool [QSA,L]
   RewriteRule ^category-sitemap\.xml$ /api/sitemap.php?type=category [QSA,L]
 
-  # 2. Allow direct access to existing files in /api/
+  # 2. Block direct HTTP access to config.php, allow other existing PHP endpoints in /api/
+  RewriteRule ^api/config\.php$ - [F,L]
   RewriteCond %{REQUEST_FILENAME} -f
   RewriteRule ^api/ - [L]
 
