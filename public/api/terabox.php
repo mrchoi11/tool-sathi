@@ -336,8 +336,13 @@ function fetchShareInfoParallel(array $hosts, array $shorturls, string $jsToken,
                 }
             }
         } else {
-            $lastErrno = $errno;
-            if (!empty($data['errmsg'])) $lastErrmsg = $data['errmsg'];
+            if (!in_array($lastErrno, [105, 140, 400141, 4000020], true)) {
+                $lastErrno = $errno;
+            }
+            $errmsg = trim((string)($data['errmsg'] ?? ''));
+            if ($errmsg !== '' && strtolower($errmsg) !== 'dragdrop') {
+                $lastErrmsg = $errmsg;
+            }
         }
     }
     curl_multi_close($mh);
@@ -509,6 +514,8 @@ function resolveTeraBox(array $keys, string $ndus, string $cookieStr, string $pw
         if ($cached && (!empty($cached['dlink']) || !empty($cached['hasHls']))) {
             return $cached;
         }
+    } else {
+        cacheDelete('jstoken|' . md5($cookieStr));
     }
 
     $tokenInfo = fetchJsTokenParallel($keys['with1'], $cookieStr, $DESKTOP_UA);
@@ -541,8 +548,10 @@ function resolveTeraBox(array $keys, string $ndus, string $cookieStr, string $pw
         } elseif ($errno === 105) {
             throw new Exception('TeraBox share link not found. It may have been removed.');
         } elseif ($errno === 400141 || $errno === 4000020) {
+            cacheDelete('jstoken|' . md5($cookieStr));
             throw new Exception('TeraBox requires captcha verification right now. Please try again in a minute.');
         }
+        cacheDelete('jstoken|' . md5($cookieStr));
         throw new Exception($batch['lastErrmsg'] ?: 'Failed to resolve TeraBox link. The link may be expired or private.');
     }
 
@@ -820,7 +829,10 @@ $mode = $_GET['mode'] ?? '';
 if ($mode === 'seg') {
     $segUrl = $_GET['url'] ?? '';
     if ($segUrl !== '') {
-        streamProxyUrl($segUrl, $COOKIE_STR, 0, 'video/mp2t', false);
+        $out = streamProxyUrl($segUrl, $COOKIE_STR, 0, 'video/mp2t', false);
+        if (!$out['sent']) {
+            http_response_code($out['status'] >= 400 ? $out['status'] : 502);
+        }
         exit;
     }
     http_response_code(400);
@@ -909,7 +921,10 @@ if ($mode === 'm3u8') {
 // 3. Direct URL stream proxy
 $streamUrl = $_GET['url'] ?? '';
 if ($mode === '' && !empty($streamUrl)) {
-    streamProxyUrl($streamUrl, $COOKIE_STR, 0, 'video/mp4', true);
+    $out = streamProxyUrl($streamUrl, $COOKIE_STR, 0, 'video/mp4', true);
+    if (!$out['sent']) {
+        http_response_code($out['status'] >= 400 ? $out['status'] : 502);
+    }
     exit;
 }
 
