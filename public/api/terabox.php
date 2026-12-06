@@ -1,14 +1,13 @@
 <?php
 /**
  * ProToolBox TeraBox API & Streaming Gateway (PHP)
- * High-performance, low-latency in-browser streaming gateway
+ * High-performance, low-latency streaming for small and large (1.5GB+) videos
  *
- * Features:
- *  - Parallel multi-host resolution via curl_multi (cuts cold resolve time by 3x-5x)
- *  - Native TeraBox HLS (.m3u8 + .ts segment proxy) for instant playback & seeking on large videos (1GB-4GB+)
- *  - Bounded 8MB HTTP 206 Byte-Range chunked MP4 proxy fallback (zero 302 header pollution, instant abort cleanup)
- *  - Folder / nested video detection when share links point to a directory
- *  - 1800s File Cache for instant repeat playback
+ * Key Optimizations:
+ *  - Parallel curl_multi across shorturlinfo (for sign/timestamp) + share/list (for dlink) + jsToken
+ *  - Parallel HLS (.m3u8) quality probing across 480p, 360p, 720p (free cookies often allow 480p/360p HLS even when 720p is VIP-gated)
+ *  - Rewrites M3U8 segments cleanly through gateway segment proxy for 2-5s start on 1.5GB+ videos
+ *  - Eliminated blocking HEAD pre-flight on dlink; uses adaptive 1.5MB-3MB HTTP 206 Byte-Range chunks with automatic expired-link recovery
  */
 
 @ini_set('max_execution_time', 0);
@@ -82,7 +81,7 @@ function applyTeraboxSsl($ch): void {
     curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
 }
 
-// ─── DOMAIN ALLOWLIST (All legitimate TeraBox CDN clusters) ──────────────────
+// ─── DOMAIN ALLOWLIST ────────────────────────────────────────────────────────
 
 function isAllowedTeraboxDomain(string $url): bool {
     $host = strtolower(parse_url($url, PHP_URL_HOST) ?? '');
@@ -105,14 +104,13 @@ function isAllowedTeraboxDomain(string $url): bool {
     return false;
 }
 
-// ─── URL PARSER (supports shorteners & mirror redirects) ─────────────────────
+// ─── URL PARSER ──────────────────────────────────────────────────────────────
 
 function parseSurlKeys(string $input): ?array {
     $clean = trim($input);
     if ($clean === '') return null;
     $key = $clean;
 
-    // Follow 1-hop redirect if user pasted a shortener URL without /s/ or ?surl=
     if (preg_match('/^https?:\/\//i', $clean) && !preg_match('/(?:surl=|\/s\/)/', $clean) && isAllowedTeraboxDomain($clean)) {
         $ch = curl_init($clean);
         curl_setopt($ch, CURLOPT_NOBODY, true);
@@ -147,7 +145,7 @@ function parseSurlKeys(string $input): ?array {
     return ['with1' => '1' . $key, 'without1' => $key];
 }
 
-// ─── PARALLEL jsToken FETCHER (curl_multi + 10-min token cache) ──────────────
+// ─── PARALLEL jsToken + shorturlinfo FETCHER ─────────────────────────────────
 
 function fetchJsTokenParallel(string $surlWith1, string $cookieStr, string $userAgent): array {
     global $API_HOSTS;
@@ -169,7 +167,7 @@ function fetchJsTokenParallel(string $surlWith1, string $cookieStr, string $user
             CURLOPT_USERAGENT => $userAgent,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 4,
-            CURLOPT_TIMEOUT => 5,
+            CURLOPT_TIMEOUT => 4,
             CURLOPT_CONNECTTIMEOUT => 3,
             CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
@@ -208,7 +206,7 @@ function fetchJsTokenParallel(string $surlWith1, string $cookieStr, string $user
             }
         }
         if ($active && $status === CURLM_OK) {
-            curl_multi_select($mh, 0.2);
+            curl_multi_select($mh, 0.15);
         }
     } while ($active && $status === CURLM_OK);
 
@@ -220,8 +218,6 @@ function fetchJsTokenParallel(string $surlWith1, string $cookieStr, string $user
 
     return $result;
 }
-
-// ─── HELPER: PICK BEST VIDEO FROM FILE LIST ─────────────────────────────────
 
 function isVideoFilename(string $name): bool {
     return (bool)preg_match('/\.(mp4|mkv|webm|mov|avi|m4v|flv|ts|3gp|wmv)$/i', $name);
@@ -250,17 +246,116 @@ function pickBestVideoFromList(array $list): ?array {
     return $list[0] ?? null;
 }
 
-// ─── HELPER: FETCH SHARE LIST ────────────────────────────────────────────────
+/**
+ * Queries BOTH /api/shorturlinfo (provides sign + timestamp + shareid + uk)
+ * AND /share/list (provides dlink + list) in parallel across candidate hosts.
+ */
+function fetchShareInfoParallel(array $hosts, array $shorturls, string $jsToken, string $cookieStr, string $pwd = ''): array {
+    global $DESKTOP_UA;
 
-function fetchShareList(string $host, string $shorturl, string $jsToken, string $cookieStr, string $pwd = '', string $dir = ''): ?array {
+    $mh = curl_multi_init();
+    $jobs = [];
+
+    // Try primary host first for both shorturls on both endpoints in parallel (max 6-8 handles, very fast)
+    $primaryHosts = array_slice($hosts, 0, 2);
+    foreach ($primaryHosts as $host) {
+        foreach ($shorturls as $shorturl) {
+            $pageUrl = "https://{$host}/sharing/link?surl=" . urlencode($shorturl);
+
+            $listUrl = "https://{$host}/share/list?app_id=250528&shorturl=" . urlencode($shorturl) . "&root=1";
+            if ($jsToken !== '') $listUrl .= "&jsToken=" . urlencode($jsToken);
+            if ($pwd !== '')     $listUrl .= "&pwd=" . urlencode($pwd);
+
+            $infoUrl = "https://{$host}/api/shorturlinfo?app_id=250528&shorturl=" . urlencode($shorturl) . "&root=1";
+            if ($jsToken !== '') $infoUrl .= "&jsToken=" . urlencode($jsToken);
+            if ($pwd !== '')     $infoUrl .= "&pwd=" . urlencode($pwd);
+
+            foreach (['list' => $listUrl, 'info' => $infoUrl] as $kind => $url) {
+                $ch = curl_init($url);
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_USERAGENT => $DESKTOP_UA,
+                    CURLOPT_FOLLOWLOCATION => true,
+                    CURLOPT_TIMEOUT => 5,
+                    CURLOPT_CONNECTTIMEOUT => 3,
+                    CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+                    CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+                    CURLOPT_HTTPHEADER => [
+                        "Host: {$host}",
+                        "Referer: $pageUrl",
+                        "Origin: https://{$host}",
+                        "Accept: application/json, text/plain, */*",
+                        "Accept-Language: en-US,en;q=0.9",
+                        "X-Requested-With: XMLHttpRequest",
+                        "Cookie: $cookieStr",
+                    ],
+                ]);
+                applyTeraboxSsl($ch);
+                $id = (int)$ch;
+                $jobs[$id] = ['ch' => $ch, 'host' => $host, 'shorturl' => $shorturl, 'kind' => $kind];
+                curl_multi_add_handle($mh, $ch);
+            }
+        }
+    }
+
+    $active = null;
+    do {
+        $status = curl_multi_exec($mh, $active);
+        if ($active && $status === CURLM_OK) {
+            curl_multi_select($mh, 0.15);
+        }
+    } while ($active && $status === CURLM_OK);
+
+    $bestList = null;
+    $bestInfo = null;
+    $bestHost = $primaryHosts[0];
+    $bestShorturl = $shorturls[0];
+    $lastErrno = null;
+    $lastErrmsg = '';
+
+    foreach ($jobs as $job) {
+        $raw = curl_multi_getcontent($job['ch']);
+        curl_multi_remove_handle($mh, $job['ch']);
+        curl_close($job['ch']);
+
+        if (!$raw) continue;
+        $data = json_decode($raw, true);
+        if (!is_array($data) || !isset($data['errno'])) continue;
+
+        $errno = (int)$data['errno'];
+        if ($errno === 0 && !empty($data['list'])) {
+            if ($job['kind'] === 'list' && $bestList === null) {
+                $bestList = $data;
+                $bestHost = $job['host'];
+                $bestShorturl = $job['shorturl'];
+            } elseif ($job['kind'] === 'info' && $bestInfo === null) {
+                $bestInfo = $data;
+                if ($bestList === null) {
+                    $bestHost = $job['host'];
+                    $bestShorturl = $job['shorturl'];
+                }
+            }
+        } else {
+            $lastErrno = $errno;
+            if (!empty($data['errmsg'])) $lastErrmsg = $data['errmsg'];
+        }
+    }
+    curl_multi_close($mh);
+
+    return [
+        'listData' => $bestList,
+        'infoData' => $bestInfo,
+        'host' => $bestHost,
+        'shorturl' => $bestShorturl,
+        'lastErrno' => $lastErrno,
+        'lastErrmsg' => $lastErrmsg,
+    ];
+}
+
+function fetchShareSubdir(string $host, string $shorturl, string $jsToken, string $cookieStr, string $pwd, string $dir): ?array {
     global $DESKTOP_UA;
     $pageUrl = "https://{$host}/sharing/link?surl=" . urlencode($shorturl);
-    $apiUrl = "https://{$host}/share/list?app_id=250528&shorturl=" . urlencode($shorturl);
-    if ($dir !== '') {
-        $apiUrl .= "&dir=" . urlencode($dir) . "&root=0";
-    } else {
-        $apiUrl .= "&root=1";
-    }
+    $apiUrl = "https://{$host}/share/list?app_id=250528&shorturl=" . urlencode($shorturl) . "&dir=" . urlencode($dir) . "&root=0";
     if ($jsToken !== '') $apiUrl .= "&jsToken=" . urlencode($jsToken);
     if ($pwd !== '')     $apiUrl .= "&pwd=" . urlencode($pwd);
 
@@ -269,32 +364,28 @@ function fetchShareList(string $host, string $shorturl, string $jsToken, string 
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_USERAGENT => $DESKTOP_UA,
         CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_TIMEOUT => 7,
-        CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_TIMEOUT => 5,
+        CURLOPT_CONNECTTIMEOUT => 3,
         CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
-        CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
         CURLOPT_HTTPHEADER => [
             "Host: {$host}",
             "Referer: $pageUrl",
             "Origin: https://{$host}",
             "Accept: application/json, text/plain, */*",
-            "Accept-Language: en-US,en;q=0.9",
-            "X-Requested-With: XMLHttpRequest",
             "Cookie: $cookieStr",
         ],
     ]);
     applyTeraboxSsl($ch);
     $raw = curl_exec($ch);
     curl_close($ch);
-    if (!$raw) return null;
-    $data = json_decode($raw, true);
+    $data = $raw ? json_decode($raw, true) : null;
     return is_array($data) ? $data : null;
 }
 
-// ─── HELPER: CHECK HLS AVAILABILITY & FETCH M3U8 ─────────────────────────────
+// ─── PARALLEL HLS M3U8 PROBING (480p, 360p, 720p in 1 round-trip) ───────────
 
-function buildHlsStreamingUrl(string $host, array $meta, string $streamType): string {
-    $params = http_build_query([
+function buildHlsStreamingUrl(string $host, array $meta, string $streamType, string $jsToken = ''): string {
+    $params = [
         'uk' => $meta['uk'],
         'shareid' => $meta['shareid'],
         'type' => $streamType,
@@ -308,8 +399,11 @@ function buildHlsStreamingUrl(string $host, array $meta, string $streamType): st
         'app_id' => '250528',
         'web' => '1',
         'channel' => 'dubox',
-    ]);
-    return "https://{$host}/share/streaming?{$params}";
+    ];
+    if ($jsToken !== '') {
+        $params['jsToken'] = $jsToken;
+    }
+    return "https://{$host}/share/streaming?" . http_build_query($params);
 }
 
 function fetchM3u8Playlist(string $targetUrl, string $host, string $surl, string $cookieStr): ?array {
@@ -319,7 +413,7 @@ function fetchM3u8Playlist(string $targetUrl, string $host, string $surl, string
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_MAXREDIRS => 5,
-        CURLOPT_TIMEOUT => 5,
+        CURLOPT_TIMEOUT => 4,
         CURLOPT_CONNECTTIMEOUT => 3,
         CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
         CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
@@ -343,12 +437,73 @@ function fetchM3u8Playlist(string $targetUrl, string $host, string $surl, string
     return null;
 }
 
-// ─── RESOLVE TeraBox (parallel token + fast host probing + HLS check) ────────
+function probeHlsQualitiesParallel(string $host, array $meta, string $surl, string $cookieStr, string $jsToken = ''): array {
+    global $DESKTOP_UA;
+
+    $types = [
+        '480' => 'M3U8_AUTO_480',
+        '360' => 'M3U8_AUTO_360',
+        '720' => 'M3U8_AUTO_720',
+    ];
+
+    $mh = curl_multi_init();
+    $jobs = [];
+    foreach ($types as $q => $type) {
+        $url = buildHlsStreamingUrl($host, $meta, $type, $jsToken);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 5,
+            CURLOPT_TIMEOUT => 4,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+            CURLOPT_USERAGENT => $DESKTOP_UA,
+            CURLOPT_HTTPHEADER => [
+                "Referer: https://{$host}/sharing/link?surl=" . urlencode($surl),
+                "Origin: https://{$host}",
+                "Accept: */*",
+                "Cookie: $cookieStr",
+            ],
+        ]);
+        applyTeraboxSsl($ch);
+        $jobs[$q] = $ch;
+        curl_multi_add_handle($mh, $ch);
+    }
+
+    $active = null;
+    do {
+        $status = curl_multi_exec($mh, $active);
+        if ($active && $status === CURLM_OK) {
+            curl_multi_select($mh, 0.15);
+        }
+    } while ($active && $status === CURLM_OK);
+
+    $available = [];
+    foreach ($jobs as $q => $ch) {
+        $body = curl_multi_getcontent($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $finalUrl = curl_getinfo($ch, CURLINFO_EFFECTIVE_URL) ?: '';
+        curl_multi_remove_handle($mh, $ch);
+        curl_close($ch);
+
+        if ($code >= 200 && $code < 300 && $body && str_contains($body, '#EXTM3U')) {
+            $available[] = (string)$q;
+            cacheSet('m3u8|' . $surl . '|' . $q, ['body' => $body, 'finalUrl' => $finalUrl], 240);
+        }
+    }
+    curl_multi_close($mh);
+
+    return $available;
+}
+
+// ─── RESOLVE TeraBox ─────────────────────────────────────────────────────────
 
 function resolveTeraBox(array $keys, string $ndus, string $cookieStr, string $pwd = '', bool $forceRefresh = false): array {
     global $DESKTOP_UA, $API_HOSTS;
 
-    $cacheKey = 'resolve|' . $keys['with1'] . '|' . $pwd . '|v4';
+    $cacheKey = 'resolve|' . $keys['with1'] . '|' . $pwd . '|v5';
     if (!$forceRefresh) {
         $cached = cacheGet($cacheKey);
         if ($cached && (!empty($cached['dlink']) || !empty($cached['hasHls']))) {
@@ -359,55 +514,55 @@ function resolveTeraBox(array $keys, string $ndus, string $cookieStr, string $pw
     $tokenInfo = fetchJsTokenParallel($keys['with1'], $cookieStr, $DESKTOP_UA);
     $jsToken = $tokenInfo['jsToken'];
     $preferredHost = $tokenInfo['host'];
-
-    // Order hosts so the one that just answered fastest goes first
     $orderedHosts = array_values(array_unique(array_merge([$preferredHost], $API_HOSTS)));
     $shorturls = [$keys['without1'], $keys['with1']];
 
-    $lastError = 'Failed to resolve TeraBox link. The link may be expired or deleted.';
-    $resolvedData = null;
-    $resolvedHost = $preferredHost;
-    $resolvedShorturl = $keys['without1'];
+    $batch = fetchShareInfoParallel($orderedHosts, $shorturls, $jsToken, $cookieStr, $pwd);
+    $listData = $batch['listData'];
+    $infoData = $batch['infoData'];
+    $resolvedHost = $batch['host'];
+    $resolvedShorturl = $batch['shorturl'];
 
-    foreach ($orderedHosts as $host) {
-        foreach ($shorturls as $shorturl) {
-            $data = fetchShareList($host, $shorturl, $jsToken, $cookieStr, $pwd);
-            if (!$data || !isset($data['errno'])) continue;
-
-            if ((int)$data['errno'] === 0 && !empty($data['list'])) {
-                $resolvedData = $data;
-                $resolvedHost = $host;
-                $resolvedShorturl = $shorturl;
-                break 2;
-            }
-
-            $errno = (int)$data['errno'];
-            if ($errno === 140) {
-                $lastError = 'This TeraBox link has expired or was deleted by the owner. Please get a new share link.';
-                break 2;
-            } elseif ($errno === 105) {
-                $lastError = 'TeraBox share link not found. It may have been removed.';
-                break 2;
-            } elseif ($errno === 400141 || $errno === 4000020) {
-                $lastError = 'TeraBox requires captcha verification for this link right now. Please try again in a minute.';
-            } elseif (!empty($data['errmsg'])) {
-                $lastError = $data['errmsg'];
-            }
+    // Fallback to 3rd host if first 2 failed and errno wasn't permanent 105/140
+    if (!$listData && !$infoData && !in_array($batch['lastErrno'], [105, 140], true) && count($orderedHosts) > 2) {
+        $batch = fetchShareInfoParallel([$orderedHosts[2]], $shorturls, $jsToken, $cookieStr, $pwd);
+        $listData = $batch['listData'];
+        $infoData = $batch['infoData'];
+        if ($listData || $infoData) {
+            $resolvedHost = $batch['host'];
+            $resolvedShorturl = $batch['shorturl'];
         }
     }
 
-    if (!$resolvedData) {
-        throw new Exception($lastError);
+    if (!$listData && !$infoData) {
+        $errno = $batch['lastErrno'];
+        if ($errno === 140) {
+            throw new Exception('This TeraBox link has expired or was deleted by the owner. Please get a new share link.');
+        } elseif ($errno === 105) {
+            throw new Exception('TeraBox share link not found. It may have been removed.');
+        } elseif ($errno === 400141 || $errno === 4000020) {
+            throw new Exception('TeraBox requires captcha verification right now. Please try again in a minute.');
+        }
+        throw new Exception($batch['lastErrmsg'] ?: 'Failed to resolve TeraBox link. The link may be expired or private.');
     }
 
-    $file = pickBestVideoFromList($resolvedData['list']);
+    $primarySource = $listData ?: $infoData;
+    $file = pickBestVideoFromList($primarySource['list']);
 
-    // If top-level entry is a folder, inspect 1 level deep for the video file
+    // If top-level entry is a folder, inspect 1 level deep
     if ($file && (int)($file['isdir'] ?? 0) === 1 && !empty($file['path'])) {
-        $sub = fetchShareList($resolvedHost, $resolvedShorturl, $jsToken, $cookieStr, $pwd, $file['path']);
+        $sub = fetchShareSubdir($resolvedHost, $resolvedShorturl, $jsToken, $cookieStr, $pwd, $file['path']);
         if ($sub && (int)($sub['errno'] ?? -1) === 0 && !empty($sub['list'])) {
             $innerFile = pickBestVideoFromList($sub['list']);
             if ($innerFile) $file = $innerFile;
+        }
+    }
+
+    // Also pull dlink from listData if primarySource was infoData without dlink
+    if ($file && empty($file['dlink']) && $listData && !empty($listData['list'])) {
+        $listMatch = pickBestVideoFromList($listData['list']);
+        if ($listMatch && !empty($listMatch['dlink'])) {
+            $file['dlink'] = $listMatch['dlink'];
         }
     }
 
@@ -416,49 +571,53 @@ function resolveTeraBox(array $keys, string $ndus, string $cookieStr, string $pw
     }
 
     $fid = (string)($file['fs_id'] ?? '');
-    $uk = (string)($resolvedData['uk'] ?? '');
-    $shareid = (string)($resolvedData['shareid'] ?? '');
-    $sign = (string)($resolvedData['sign'] ?? '');
-    $timestamp = (string)($resolvedData['timestamp'] ?? '');
+    $uk = (string)($infoData['uk'] ?? $listData['uk'] ?? '');
+    $shareid = (string)($infoData['shareid'] ?? $listData['shareid'] ?? $infoData['share_id'] ?? $listData['share_id'] ?? '');
+    $sign = (string)($infoData['sign'] ?? $listData['sign'] ?? '');
+    $timestamp = (string)($infoData['timestamp'] ?? $listData['timestamp'] ?? '');
     $dlink = (string)($file['dlink'] ?? '');
     $size = (int)($file['size'] ?? 0);
 
-    // Probe whether TeraBox HLS (M3U8) transcoding is ready for instant smooth streaming
-    $hasHls = false;
-    if ($fid !== '' && $uk !== '' && $shareid !== '' && $sign !== '' && $timestamp !== '') {
-        $probeMeta = compact('fid', 'uk', 'shareid', 'sign', 'timestamp');
-        $probeUrl = buildHlsStreamingUrl($resolvedHost, $probeMeta, 'M3U8_AUTO_720');
-        $m3u8 = fetchM3u8Playlist($probeUrl, $resolvedHost, $keys['with1'], $cookieStr);
-        if ($m3u8 !== null) {
-            $hasHls = true;
-            cacheSet('m3u8|' . $keys['with1'] . '|720', $m3u8, 240);
-        } else {
-            // Try 480p transcode check if 720p wasn't available
-            $probeUrl480 = buildHlsStreamingUrl($resolvedHost, $probeMeta, 'M3U8_AUTO_480');
-            $m3u8_480 = fetchM3u8Playlist($probeUrl480, $resolvedHost, $keys['with1'], $cookieStr);
-            if ($m3u8_480 !== null) {
-                $hasHls = true;
-                cacheSet('m3u8|' . $keys['with1'] . '|480', $m3u8_480, 240);
-            }
-        }
+    // Fallback: extract sign/timestamp from dlink if missing from JSON
+    if (($sign === '' || $timestamp === '') && $dlink !== '') {
+        parse_str(parse_url($dlink, PHP_URL_QUERY) ?? '', $dq);
+        if ($sign === '' && !empty($dq['sign'])) $sign = (string)$dq['sign'];
+        if ($timestamp === '' && !empty($dq['dstime'])) $timestamp = (string)$dq['dstime'];
+        if ($timestamp === '' && !empty($dq['timestamp'])) $timestamp = (string)$dq['timestamp'];
     }
 
+    // Parallel probe 480p, 360p, 720p HLS M3U8 streams
+    $availableQualities = [];
+    if ($fid !== '' && $uk !== '' && $shareid !== '' && $sign !== '' && $timestamp !== '') {
+        $probeMeta = compact('fid', 'uk', 'shareid', 'sign', 'timestamp');
+        $availableQualities = probeHlsQualitiesParallel($resolvedHost, $probeMeta, $keys['with1'], $cookieStr, $jsToken);
+    }
+
+    $hasHls = !empty($availableQualities);
+    // Prefer 720p if ready, else 480p (fastest reliable start on 1.5GB+), else 360p
+    $defaultQuality = in_array('720', $availableQualities, true)
+        ? '720'
+        : (in_array('480', $availableQualities, true) ? '480' : ($availableQualities[0] ?? 'original'));
+
     $result = [
-        'file_name'       => $file['server_filename'] ?? 'video.mp4',
-        'title'           => $file['server_filename'] ?? 'video.mp4',
-        'name'            => $file['server_filename'] ?? 'video.mp4',
-        'size'            => $size,
-        'thumb'           => $file['thumbs']['url3'] ?? $file['thumbs']['url2'] ?? $file['thumbs']['url1'] ?? '',
-        'dlink'           => $dlink,
-        'surl'            => $keys['with1'],
-        'host'            => $resolvedHost,
-        'fid'             => $fid,
-        'uk'              => $uk,
-        'shareid'         => $shareid,
-        'sign'            => $sign,
-        'timestamp'       => $timestamp,
-        'hasHls'          => $hasHls,
-        'hasDirectStream' => !empty($dlink),
+        'file_name'          => $file['server_filename'] ?? 'video.mp4',
+        'title'              => $file['server_filename'] ?? 'video.mp4',
+        'name'               => $file['server_filename'] ?? 'video.mp4',
+        'size'               => $size,
+        'thumb'              => $file['thumbs']['url3'] ?? $file['thumbs']['url2'] ?? $file['thumbs']['url1'] ?? '',
+        'dlink'              => $dlink,
+        'surl'               => $keys['with1'],
+        'host'               => $resolvedHost,
+        'fid'                => $fid,
+        'uk'                 => $uk,
+        'shareid'            => $shareid,
+        'sign'               => $sign,
+        'timestamp'          => $timestamp,
+        'jsToken'            => $jsToken,
+        'hasHls'             => $hasHls,
+        'availableQualities' => $availableQualities,
+        'defaultQuality'     => $defaultQuality,
+        'hasDirectStream'    => !empty($dlink),
     ];
 
     cacheSet($cacheKey, $result, 1800);
@@ -489,7 +648,6 @@ function rewriteM3u8Content(string $playlist, string $baseUrl): string {
             continue;
         }
         if (str_starts_with($trimmed, '#')) {
-            // Rewrite key URI="..." if encrypted
             if (preg_match('/URI="([^"]+)"/', $line, $m)) {
                 $abs = resolveRelativeUrl($baseUrl, $m[1]);
                 $proxied = '/api/terabox.php?mode=seg&url=' . rawurlencode($abs);
@@ -505,56 +663,9 @@ function rewriteM3u8Content(string $playlist, string $baseUrl): string {
     return implode("\n", $out);
 }
 
-// ─── RESOLVE & CACHE FINAL CDN URL FOR FAST RANGE REQUESTS ───────────────────
+// ─── STREAM PROXY (Adaptive 1.5MB-3MB Ranges, Zero Redirect Pollution) ────────
 
-function resolveFinalCdnUrl(string $dlink, string $cookieStr, string $surl): string {
-    global $DESKTOP_UA;
-    $cdnCacheKey = 'cdn_final|' . $surl . '|' . md5($dlink);
-    $cached = cacheGet($cdnCacheKey);
-    if (is_string($cached) && $cached !== '') {
-        return $cached;
-    }
-
-    $current = $dlink;
-    for ($hop = 0; $hop < 6; $hop++) {
-        $ch = curl_init($current);
-        curl_setopt_array($ch, [
-            CURLOPT_NOBODY => true,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HEADER => true,
-            CURLOPT_TIMEOUT => 5,
-            CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
-            CURLOPT_USERAGENT => $DESKTOP_UA,
-            CURLOPT_HTTPHEADER => [
-                "Referer: https://www.terabox.com/",
-                "Origin: https://www.terabox.com",
-                "Cookie: $cookieStr",
-            ],
-        ]);
-        applyTeraboxSsl($ch);
-        $raw = curl_exec($ch);
-        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if (in_array($code, [301, 302, 303, 307, 308], true) && $raw && preg_match('/^Location:\s*(.+)$/mi', $raw, $m)) {
-            $next = resolveRelativeUrl($current, trim($m[1]));
-            if (isAllowedTeraboxDomain($next)) {
-                $current = $next;
-                continue;
-            }
-        }
-        break;
-    }
-
-    cacheSet($cdnCacheKey, $current, 300);
-    return $current;
-}
-
-// ─── STREAM PROXY (Clean Headers, Bounded 8MB Ranges, Instant Abort) ─────────
-
-function streamProxyUrl(string $targetUrl, string $cookieStr, int $knownTotalSize = 0, string $defaultMime = 'video/mp4', bool $capOpenRange = true): void {
+function streamProxyUrl(string $targetUrl, string $cookieStr, int $knownTotalSize = 0, string $defaultMime = 'video/mp4', bool $capOpenRange = true): array {
     global $DESKTOP_UA;
 
     if (!isAllowedTeraboxDomain($targetUrl)) {
@@ -572,13 +683,21 @@ function streamProxyUrl(string $targetUrl, string $cookieStr, int $knownTotalSiz
 
     $rangeHeader = $_SERVER['HTTP_RANGE'] ?? null;
 
-    // For large MP4s, cap open-ended browser requests (bytes=START-) into 8MB HTTP 206 chunks
-    // so long-lived upstream sockets never stall or get dropped mid-video.
-    if ($capOpenRange && $rangeHeader && $knownTotalSize > 10 * 1024 * 1024) {
+    // Adaptive Range chunk cap so browsers never stall downloading giant chunks before playback starts:
+    // - Initial probe (bytes=0-): 1.5 MB -> starts in ~1-2s, triggers moov seek fast if moov is at EOF
+    // - Tail seek (>90% of file): 2 MB -> quickly reads trailing moov atom
+    // - Mid-stream playback: 3 MB -> avoids upstream timeouts & keeps buffering snappy
+    if ($capOpenRange && $rangeHeader && $knownTotalSize > 6 * 1024 * 1024) {
         if (preg_match('/^bytes=(\d+)-(\d*)$/i', trim($rangeHeader), $rm)) {
             $start = (int)$rm[1];
             $reqEnd = $rm[2] !== '' ? (int)$rm[2] : null;
-            $chunkCap = 8 * 1024 * 1024; // 8 MB per range request
+            if ($start === 0) {
+                $chunkCap = 1536 * 1024; // 1.5 MB
+            } elseif ($start > (int)($knownTotalSize * 0.90)) {
+                $chunkCap = 2 * 1024 * 1024; // 2 MB
+            } else {
+                $chunkCap = 3 * 1024 * 1024; // 3 MB
+            }
             if ($reqEnd === null || ($reqEnd - $start + 1) > $chunkCap) {
                 $cappedEnd = min($knownTotalSize - 1, $start + $chunkCap - 1);
                 if ($cappedEnd >= $start) {
@@ -609,19 +728,21 @@ function streamProxyUrl(string $targetUrl, string $cookieStr, int $knownTotalSiz
         CURLOPT_UNRESTRICTED_AUTH => true,
         CURLOPT_COOKIE => $cookieStr,
         CURLOPT_TIMEOUT => 0,
-        CURLOPT_BUFFERSIZE => 128 * 1024,
+        CURLOPT_BUFFERSIZE => 131072,
         CURLOPT_TCP_NODELAY => true,
-        CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_CONNECTTIMEOUT => 6,
+        CURLOPT_LOW_SPEED_LIMIT => 1024,
+        CURLOPT_LOW_SPEED_TIME => 15,
         CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
         CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
         CURLOPT_HTTPHEADER => $headers,
     ]);
     applyTeraboxSsl($ch);
 
-    // Collect ONLY the final non-3xx response headers (prevents 302 Content-Length: 0 pollution!)
     $finalStatus = 200;
     $finalHeaders = [];
     $headersFlushed = false;
+    $rejectedUpstream = false;
 
     curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($curl, $line) use (&$finalStatus, &$finalHeaders) {
         $len = strlen($line);
@@ -629,13 +750,10 @@ function streamProxyUrl(string $targetUrl, string $cookieStr, int $knownTotalSiz
 
         if (preg_match('#^HTTP/[\d\.]+\s+(\d+)#i', $trimmed, $m)) {
             $finalStatus = (int)$m[1];
-            $finalHeaders = []; // Reset on each redirect hop
+            $finalHeaders = [];
             return $len;
         }
-
-        if ($trimmed === '') {
-            return $len;
-        }
+        if ($trimmed === '') return $len;
 
         $parts = explode(':', $trimmed, 2);
         if (count($parts) === 2) {
@@ -647,20 +765,27 @@ function streamProxyUrl(string $targetUrl, string $cookieStr, int $knownTotalSiz
         return $len;
     });
 
-    curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($curl, $data) use (&$finalStatus, &$finalHeaders, &$headersFlushed, $defaultMime) {
+    curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($curl, $data) use (&$finalStatus, &$finalHeaders, &$headersFlushed, &$rejectedUpstream, $defaultMime) {
         if (connection_aborted()) {
-            return 0; // Immediately abort upstream download on seek/pause/close
+            return 0;
         }
 
         if (!$headersFlushed) {
+            $ctype = strtolower($finalHeaders['content-type'] ?? '');
+            // Reject HTML/JSON error pages disguised as stream so caller can re-resolve & retry
+            if ($finalStatus >= 400 || str_contains($ctype, 'text/html') || str_contains($ctype, 'application/json')) {
+                $rejectedUpstream = true;
+                return 0;
+            }
+
             $headersFlushed = true;
             http_response_code($finalStatus ?: 200);
 
-            $ctype = $finalHeaders['content-type'] ?? $defaultMime;
-            if (str_contains(strtolower($ctype), 'octet-stream') || $ctype === '') {
-                $ctype = $defaultMime;
+            $outMime = $finalHeaders['content-type'] ?? $defaultMime;
+            if (str_contains(strtolower($outMime), 'octet-stream') || $outMime === '') {
+                $outMime = $defaultMime;
             }
-            header('Content-Type: ' . $ctype, true);
+            header('Content-Type: ' . $outMime, true);
 
             foreach (['content-length', 'content-range', 'last-modified', 'etag'] as $hKey) {
                 if (!empty($finalHeaders[$hKey])) {
@@ -682,12 +807,7 @@ function streamProxyUrl(string $targetUrl, string $cookieStr, int $knownTotalSiz
     $errNo = curl_errno($ch);
     curl_close($ch);
 
-    if (!$headersFlushed && $errNo !== 0) {
-        http_response_code(502);
-        header('Content-Type: application/json');
-        echo json_encode(['error' => 'Upstream stream failed or timed out.', 'curl_errno' => $errNo]);
-    }
-    exit;
+    return ['sent' => $headersFlushed, 'rejected' => $rejectedUpstream, 'status' => $finalStatus, 'curl_errno' => $errNo];
 }
 
 // ─── ROUTING ─────────────────────────────────────────────────────────────────
@@ -701,6 +821,7 @@ if ($mode === 'seg') {
     $segUrl = $_GET['url'] ?? '';
     if ($segUrl !== '') {
         streamProxyUrl($segUrl, $COOKIE_STR, 0, 'video/mp2t', false);
+        exit;
     }
     http_response_code(400);
     exit;
@@ -724,11 +845,11 @@ if ($mode === 'm3u8_sub') {
     exit;
 }
 
-// 2. Primary HLS M3U8 playlist endpoint (mode=m3u8&surl=...&q=720|480|360)
+// 2. Primary HLS M3U8 playlist endpoint
 if ($mode === 'm3u8') {
     $rawInput = $_GET['surl'] ?? '';
-    $q = preg_replace('/[^0-9]/', '', $_GET['q'] ?? '720');
-    if (!in_array($q, ['720', '480', '360'], true)) $q = '720';
+    $q = preg_replace('/[^0-9]/', '', $_GET['q'] ?? '480');
+    if (!in_array($q, ['720', '480', '360'], true)) $q = '480';
     $streamType = 'M3U8_AUTO_' . $q;
 
     $keys = parseSurlKeys($rawInput);
@@ -752,14 +873,15 @@ if ($mode === 'm3u8') {
         $file = resolveTeraBox($keys, $ndus, $COOKIE_STR);
         if (!empty($file['fid']) && !empty($file['uk']) && !empty($file['shareid']) && !empty($file['sign'])) {
             $host = $file['host'] ?: 'www.terabox.app';
-            $m3u8Url = buildHlsStreamingUrl($host, $file, $streamType);
+            $jsTok = $file['jsToken'] ?? '';
+            $m3u8Url = buildHlsStreamingUrl($host, $file, $streamType, $jsTok);
             $m3u8 = fetchM3u8Playlist($m3u8Url, $host, $keys['with1'], $COOKIE_STR);
 
-            // If cached sign/timestamp expired, force fresh resolve once
             if (!$m3u8) {
                 $file = resolveTeraBox($keys, $ndus, $COOKIE_STR, '', true);
                 $host = $file['host'] ?: 'www.terabox.app';
-                $m3u8Url = buildHlsStreamingUrl($host, $file, $streamType);
+                $jsTok = $file['jsToken'] ?? '';
+                $m3u8Url = buildHlsStreamingUrl($host, $file, $streamType, $jsTok);
                 $m3u8 = fetchM3u8Playlist($m3u8Url, $host, $keys['with1'], $COOKIE_STR);
             }
 
@@ -791,7 +913,7 @@ if ($mode === '' && !empty($streamUrl)) {
     exit;
 }
 
-// 4. mode=stream&surl=<key> — Direct MP4 Range Stream Proxy (Original quality / fallback)
+// 4. mode=stream&surl=<key> — Direct MP4 Byte-Range Stream Proxy with auto refresh on expired dlink
 if ($mode === 'stream' || str_contains($path, '/stream')) {
     $rawInput = $_GET['surl'] ?? '';
     $keys = parseSurlKeys($rawInput);
@@ -802,8 +924,21 @@ if ($mode === 'stream' || str_contains($path, '/stream')) {
             $totalSize = (int)($file['size'] ?? 0);
 
             if (!empty($dlink)) {
-                $cdnUrl = resolveFinalCdnUrl($dlink, $COOKIE_STR, $keys['with1']);
-                streamProxyUrl($cdnUrl, $COOKIE_STR, $totalSize, 'video/mp4', true);
+                $outcome = streamProxyUrl($dlink, $COOKIE_STR, $totalSize, 'video/mp4', true);
+                // If cached dlink expired/rejected by upstream, re-resolve once cleanly and retry
+                if ($outcome['rejected'] && !$outcome['sent']) {
+                    $file = resolveTeraBox($keys, $ndus, $COOKIE_STR, '', true);
+                    $dlink = $file['dlink'] ?? '';
+                    $totalSize = (int)($file['size'] ?? 0);
+                    if (!empty($dlink)) {
+                        $outcome = streamProxyUrl($dlink, $COOKIE_STR, $totalSize, 'video/mp4', true);
+                    }
+                }
+                if (!$outcome['sent']) {
+                    http_response_code(502);
+                    header('Content-Type: application/json');
+                    echo json_encode(['error' => 'Upstream video stream rejected or timed out.', 'status' => $outcome['status']]);
+                }
                 exit;
             } else {
                 http_response_code(502);

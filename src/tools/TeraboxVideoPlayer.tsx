@@ -18,6 +18,8 @@ interface GatewayResolveData {
   shareid?: string;
   surl?: string;
   hasHls?: boolean;
+  availableQualities?: string[];
+  defaultQuality?: QualityOption;
   hasDirectStream?: boolean;
 }
 
@@ -47,7 +49,8 @@ export default function TeraboxVideoPlayer() {
   const [volume] = useState<number>(0.9);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
-  const [selectedQuality, setSelectedQuality] = useState<QualityOption>('720');
+  const [selectedQuality, setSelectedQuality] = useState<QualityOption>('480');
+  const [availableQualities, setAvailableQualities] = useState<string[]>([]);
   const [hasHlsSupport, setHasHlsSupport] = useState<boolean>(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -143,7 +146,7 @@ export default function TeraboxVideoPlayer() {
 
     const isExplicitHls = forceHls || streamUrl.includes('.m3u8') || streamUrl.includes('mode=m3u8');
 
-    const playNative = (nativeUrl: string) => {
+    const playNative = (nativeUrl: string, retriesLeft = 1) => {
       if (attemptId !== playAttemptIdRef.current) return;
 
       if (hlsRef.current) {
@@ -188,6 +191,13 @@ export default function TeraboxVideoPlayer() {
         const err = video.error;
         if (err && err.code === 1) return;
 
+        if (retriesLeft > 0) {
+          const sep = nativeUrl.includes('?') ? '&' : '?';
+          setStatusText('Reconnecting stream...');
+          playNative(`${nativeUrl}${sep}r=${Date.now()}`, retriesLeft - 1);
+          return;
+        }
+
         setIsLoading(false);
         setIsBuffering(false);
         setErrorMessage('Failed to load video stream. The link may have expired or the server connection timed out. Tap Try Again below.');
@@ -199,15 +209,15 @@ export default function TeraboxVideoPlayer() {
         enableWorker: true,
         lowLatencyMode: false,
         startPosition: resumeAt > 0 ? resumeAt : -1,
-        backBufferLength: 20,
-        maxBufferLength: 20,
-        maxMaxBufferLength: 45,
-        maxBufferSize: 30 * 1000 * 1000,
+        backBufferLength: 15,
+        maxBufferLength: 12,
+        maxMaxBufferLength: 25,
+        maxBufferSize: 20 * 1000 * 1000,
         startLevel: -1,
-        abrEwmaDefaultEstimate: 1200000,
-        fragLoadingTimeOut: 15000,
+        abrEwmaDefaultEstimate: 1000000,
+        fragLoadingTimeOut: 12000,
         fragLoadingMaxRetry: 3,
-        manifestLoadingTimeOut: 12000,
+        manifestLoadingTimeOut: 10000,
         manifestLoadingMaxRetry: 2,
       });
 
@@ -339,7 +349,13 @@ export default function TeraboxVideoPlayer() {
       setCurrentSurl(resolvedSurl);
 
       const hlsAvailable = Boolean(fileData.hasHls);
+      const qualities: string[] = Array.isArray(fileData.availableQualities) ? fileData.availableQualities : [];
+      const bestDefault: QualityOption = fileData.defaultQuality && ['720', '480', '360', 'original'].includes(fileData.defaultQuality)
+        ? fileData.defaultQuality
+        : (hlsAvailable ? (qualities[0] as QualityOption || '480') : 'original');
+
       setHasHlsSupport(hlsAvailable);
+      setAvailableQualities(qualities);
 
       setMetadata({
         name: fileData.name || fileData.file_name || fileData.server_filename || fileData.title || 'TeraBox Video',
@@ -348,19 +364,18 @@ export default function TeraboxVideoPlayer() {
         dlink: fileData.dlink,
         surl: resolvedSurl,
         hasHls: hlsAvailable,
+        availableQualities: qualities,
+        defaultQuality: bestDefault,
         hasDirectStream: Boolean(fileData.hasDirectStream || fileData.dlink),
       });
 
       const directStreamUrl = `${apiBase}?mode=stream&surl=${encodeURIComponent(resolvedSurl)}`;
-      const initialQ: QualityOption = hlsAvailable
-        ? (selectedQuality === 'original' ? '720' : selectedQuality)
-        : 'original';
-      setSelectedQuality(initialQ);
+      setSelectedQuality(bestDefault);
 
       setPlayerVisible(true);
-      if (hlsAvailable && initialQ !== 'original') {
-        setStatusText('Starting fast HD stream...');
-        const hlsEndpoint = `${apiBase}?mode=m3u8&surl=${encodeURIComponent(resolvedSurl)}&q=${initialQ}`;
+      if (hlsAvailable && bestDefault !== 'original') {
+        setStatusText(`Starting ${bestDefault}p fast stream...`);
+        const hlsEndpoint = `${apiBase}?mode=m3u8&surl=${encodeURIComponent(resolvedSurl)}&q=${bestDefault}`;
         attachAndPlayStream(hlsEndpoint, { forceHls: true, fallbackMp4Url: directStreamUrl });
       } else {
         setStatusText('Starting stream...');
@@ -377,7 +392,7 @@ export default function TeraboxVideoPlayer() {
       }
       setPlayerVisible(true);
     }
-  }, [getApiBase, attachAndPlayStream, selectedQuality]);
+  }, [getApiBase, attachAndPlayStream]);
 
   const handleQualityChange = (q: QualityOption) => {
     setSelectedQuality(q);
@@ -818,7 +833,9 @@ export default function TeraboxVideoPlayer() {
                             { id: '480', label: '480p Fast' },
                             { id: '360', label: '360p Lite' },
                             { id: 'original', label: 'Original MP4' },
-                          ] as Array<{ id: QualityOption; label: string }>).map(q => (
+                          ] as Array<{ id: QualityOption; label: string }>)
+                            .filter(q => q.id === 'original' || availableQualities.length === 0 || availableQualities.includes(q.id))
+                            .map(q => (
                             <button
                               key={q.id}
                               type="button"
