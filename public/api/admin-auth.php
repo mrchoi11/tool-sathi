@@ -8,19 +8,41 @@
  *  - Password Change within Dashboard
  */
 
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$allowedOrigins = [
+    'https://protoolbox.in',
+    'https://www.protoolbox.in',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:3000',
+    'http://localhost:8000'
+];
+if (in_array($origin, $allowedOrigins, true)) {
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Access-Control-Allow-Credentials: true');
+} else {
+    header('Access-Control-Allow-Origin: https://protoolbox.in');
+}
+header('Vary: Origin');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
 
-$ADMIN_EMAIL = 'policyian@gmail.com';
-$ADMIN_USER = 'admin';
-$DEFAULT_PASS_HASH = password_hash('protoolbox2026', PASSWORD_BCRYPT);
+$configFile = __DIR__ . '/config.php';
+if (file_exists($configFile)) {
+    require_once $configFile;
+}
+
+$ADMIN_EMAIL = defined('PTB_ADMIN_EMAIL') ? PTB_ADMIN_EMAIL : 'policyian@gmail.com';
+$ADMIN_USER = defined('PTB_ADMIN_USER') ? PTB_ADMIN_USER : 'admin';
+// Optional override via config.php: define('PTB_ADMIN_PASS_HASH', password_hash('...', PASSWORD_BCRYPT));
+$DEFAULT_PASS_HASH = defined('PTB_ADMIN_PASS_HASH') ? PTB_ADMIN_PASS_HASH : password_hash('protoolbox2026', PASSWORD_BCRYPT);
 
 $credFile = sys_get_temp_dir() . '/protoolbox_admin_creds.json';
 $otpFile = sys_get_temp_dir() . '/protoolbox_admin_otp.json';
@@ -133,21 +155,19 @@ if ($action === 'login') {
 
 // ─── 2. SEND OTP FOR PASSWORD RESET ──────────────────────────────────────────
 if ($action === 'send_otp') {
+    checkRateLimit($rateFile);
     $email = strtolower(trim($body['email'] ?? ''));
 
     if ($email !== strtolower($ADMIN_EMAIL)) {
         http_response_code(403);
         echo json_encode([
-            'error' => 'Only the authorized administrator email (' . $ADMIN_EMAIL . ') can request password reset.'
+            'error' => 'Only the authorized administrator email can request a password reset.'
         ]);
         exit;
     }
 
-    // Generate or use provided secure 6-digit OTP
-    $otp = !empty($body['otp']) ? preg_replace('/[^0-9]/', '', (string)$body['otp']) : (string) random_int(100000, 999999);
-    if (strlen($otp) !== 6) {
-        $otp = (string) random_int(100000, 999999);
-    }
+    // Generate secure 6-digit OTP strictly on server
+    $otp = (string) random_int(100000, 999999);
     $expires = time() + 600; // 10 minutes validity
 
     $otpData = [
@@ -155,7 +175,7 @@ if ($action === 'send_otp') {
         'email' => $email,
         'expires' => $expires
     ];
-    file_put_contents($otpFile, json_encode($otpData));
+    file_put_contents($otpFile, json_encode($otpData), LOCK_EX);
 
     // Send professional HTML email via PHP mail()
     $subject = "ProToolBox Admin: Password Reset Verification Code";
@@ -182,7 +202,7 @@ if ($action === 'send_otp') {
         <div class='otp-box'>{$otp}</div>
         <p>This code will expire in <strong>10 minutes</strong>. If you did not request this reset, your account is safe and you can ignore this email.</p>
         <div class='footer'>
-          Sent from <strong>protoolbox.in</strong> Security Center • Authorized to {$email}
+          Sent from <strong>protoolbox.in</strong> Security Center
         </div>
       </div>
     </body>
@@ -201,16 +221,15 @@ if ($action === 'send_otp') {
 
     echo json_encode([
         'success' => true,
-        'message' => 'Verification code sent to ' . $email,
-        'mailSent' => $mailSent,
-        // In local/sandbox environments where sendmail is absent, expose fallback for testing
-        'debugOtp' => (!$mailSent && $_SERVER['REMOTE_ADDR'] === '127.0.0.1') ? $otp : null
+        'message' => 'Verification code sent to your registered administrator email.',
+        'mailSent' => $mailSent
     ]);
     exit;
 }
 
 // ─── 3. VERIFY OTP ───────────────────────────────────────────────────────────
 if ($action === 'verify_otp') {
+    checkRateLimit($rateFile);
     $email = strtolower(trim($body['email'] ?? ''));
     $otp = trim($body['otp'] ?? '');
 
@@ -228,12 +247,14 @@ if ($action === 'verify_otp') {
         exit;
     }
 
-    if ($email === $otpData['email'] && password_verify($otp, $otpData['otp_hash'])) {
+    $emailMatches = ($email === '' || $email === ($otpData['email'] ?? ''));
+    if ($emailMatches && password_verify($otp, $otpData['otp_hash'])) {
         // Generate single-use reset token
         $resetToken = bin2hex(random_bytes(24));
         $tokenFile = sys_get_temp_dir() . '/protoolbox_reset_' . $resetToken . '.json';
-        file_put_contents($tokenFile, json_encode(['email' => $email, 'expires' => time() + 900]));
+        file_put_contents($tokenFile, json_encode(['email' => $otpData['email'], 'expires' => time() + 900]), LOCK_EX);
         @unlink($otpFile);
+        clearRateLimit($rateFile);
 
         echo json_encode([
             'success' => true,
@@ -253,7 +274,7 @@ if ($action === 'reset_password') {
     $resetToken = trim($body['reset_token'] ?? '');
     $newPassword = $body['new_password'] ?? '';
 
-    if (empty($resetToken) || strlen($newPassword) < 6) {
+    if (!preg_match('/^[a-f0-9]{48}$/', $resetToken) || strlen($newPassword) < 6) {
         http_response_code(400);
         echo json_encode(['error' => 'Password must be at least 6 characters long and reset token is required.']);
         exit;
@@ -298,12 +319,14 @@ if ($action === 'change_password') {
 
     $currentHash = getAdminPasswordHash($credFile, $DEFAULT_PASS_HASH);
     if (!password_verify($currentPass, $currentHash)) {
+        checkRateLimit($rateFile);
         http_response_code(401);
         echo json_encode(['error' => 'Current password is incorrect.']);
         exit;
     }
 
     setAdminPassword($credFile, $newPass);
+    clearRateLimit($rateFile);
     echo json_encode([
         'success' => true,
         'message' => 'Password updated successfully!'

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { setCanonicalUrl, getCanonicalUrlForPath } from '../data/seoRegistry';
+import { setCanonicalUrl, getCanonicalUrlForPath } from '../utils/seoHelpers';
 
 /**
  * Automatically synchronizes <link rel="canonical">, <meta property="og:url">,

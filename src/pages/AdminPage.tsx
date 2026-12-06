@@ -24,8 +24,7 @@ import {
   updateAdminPassword,
   requestAdminPasswordReset,
   verifyAdminPasswordResetOtp,
-  completeAdminPasswordReset,
-  ADMIN_EMAIL
+  completeAdminPasswordReset
 } from "../data/adminAuthRegistry";
 import {
   getAllAdminComments,
@@ -155,7 +154,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
-  const [email, setEmail] = useState(ADMIN_EMAIL);
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -194,7 +193,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
     }
   };
 
-  // 2. Request OTP to policyian@gmail.com
+  // 2. Request OTP to registered admin email
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -230,7 +229,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
 
     setLoading(true);
     try {
-      const res = await verifyAdminPasswordResetOtp(otp);
+      const res = await verifyAdminPasswordResetOtp(otp, email);
       if (res.success && res.resetToken) {
         setResetToken(res.resetToken);
         setSuccess("Code verified! Set your new password.");
@@ -305,7 +304,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
                     className="field-input"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="admin or policyian@gmail.com"
+                    placeholder="Enter username or email"
                     autoComplete="username"
                     required
                   />
@@ -348,8 +347,8 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
             </form>
 
             <div style={{ marginTop: "24px", paddingTop: "16px", borderTop: "1px solid var(--adm-border)", fontSize: "0.78rem", color: "var(--adm-text2)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span>Protected Administrator:</span>
-              <strong style={{ color: "var(--adm-text)" }}>{ADMIN_EMAIL}</strong>
+              <span>Security Status:</span>
+              <strong style={{ color: "var(--adm-text)" }}>Server-Protected Admin Portal</strong>
             </div>
           </>
         )}
@@ -377,7 +376,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
                     className="field-input"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="policyian@gmail.com"
+                    placeholder="Enter registered admin email"
                     required
                   />
                 </div>
@@ -403,7 +402,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
               <ArrowLeft size={14} /> Change Email
             </button>
             <h1 className="login-heading">Verify Code</h1>
-            <p className="login-sub">Enter the 6-digit verification code sent to <strong>{ADMIN_EMAIL}</strong></p>
+            <p className="login-sub">Enter the 6-digit verification code sent to your registered administrator email</p>
 
             {success && (
               <div style={{ background: "rgba(99,102,241,0.12)", color: "#a5b4fc", padding: "10px 14px", borderRadius: "8px", fontSize: "0.82rem", marginBottom: "16px" }}>
@@ -2432,15 +2431,15 @@ export default function AdminPage() {
                 </div>
 
                 <div style={{ background: "var(--adm-bg)", padding: "14px 16px", borderRadius: 8, border: "1px solid var(--adm-border)", marginBottom: 16 }}>
-                  <div style={{ fontSize: "0.78rem", color: "var(--adm-text2)", marginBottom: 3 }}>Authorized Email</div>
-                  <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--adm-text)" }}>{ADMIN_EMAIL}</div>
+                  <div style={{ fontSize: "0.78rem", color: "var(--adm-text2)", marginBottom: 3 }}>Administrator Access</div>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--adm-text)" }}>Server-Verified Admin Account</div>
                   <div style={{ fontSize: "0.75rem", color: "#10b981", marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
                     <CheckCircle2 size={13} /> Verified for password reset OTP
                   </div>
                 </div>
 
                 <p style={{ fontSize: "0.82rem", color: "var(--adm-text2)", lineHeight: 1.5 }}>
-                  Password recovery codes and security notifications are sent exclusively to <strong>{ADMIN_EMAIL}</strong>.
+                  Password recovery codes and security notifications are sent exclusively to the configured administrator email on the server.
                 </p>
               </div>
 

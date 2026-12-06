@@ -1014,13 +1014,10 @@ if ($mode === 'resolve' || ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' || i
     }
 }
 
-// 6. Health check
+// 6. Health check (minimal non-sensitive response)
 header('Content-Type: application/json');
 echo json_encode([
     'status'       => 'online',
-    'service'      => 'ProToolBox TeraBox Native Gateway',
-    'domain'       => 'protoolbox.in',
-    'php_version'  => PHP_VERSION,
+    'service'      => 'ProToolBox Stream Gateway',
     'cookieActive' => !empty($ndus),
-    'cacheDir'     => sys_get_temp_dir(),
-], JSON_PRETTY_PRINT);
+]);

@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import lottie from 'lottie-web/build/player/lottie_light.js';
 import {
   Search, ArrowRight, ChevronDown, ChevronUp,
   ChevronLeft, ChevronRight, Star, Shield, Zap,
@@ -514,22 +513,31 @@ function SeoContentSection() {
   );
 }
 
-/* Hero Lottie Animation Component */
+/* Hero Lottie Animation Component (lazy-loaded after initial paint) */
 function HeroLottie() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!containerRef.current) return;
-    const anim = lottie.loadAnimation({
-      container: containerRef.current,
-      renderer: 'svg',
-      loop: true,
-      autoplay: true,
-      path: '/hero-lottie.json',
-    });
+    let cancelled = false;
+    let anim: { destroy: () => void } | null = null;
+
+    import('lottie-web/build/player/lottie_light.js')
+      .then((mod) => {
+        if (cancelled || !containerRef.current) return;
+        const lottie = mod.default || mod;
+        anim = lottie.loadAnimation({
+          container: containerRef.current,
+          renderer: 'svg',
+          loop: true,
+          autoplay: true,
+          path: '/hero-lottie.json',
+        });
+      })
+      .catch(() => {});
 
     return () => {
-      anim.destroy();
+      cancelled = true;
+      anim?.destroy();
     };
   }, []);
 
