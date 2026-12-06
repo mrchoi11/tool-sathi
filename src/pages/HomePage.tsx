@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Search, ArrowRight, ChevronDown, ChevronUp,
   ChevronLeft, ChevronRight, Star, Shield, Zap,
-  CheckCircle2, Rocket, Sparkles, Users
+  CheckCircle2, Rocket, Sparkles, Users, Volume2, VolumeX
 } from 'lucide-react';
-import { categories, getFeaturedTools, getActiveTools } from '../data/toolRegistry';
+import { categories, getActiveTools } from '../data/toolRegistry';
 import { getIconComponent } from '../utils/iconMap';
+import { spinnerAudio } from '../utils/spinnerAudio';
 import { usePageSeo } from '../hooks/usePageSeo';
 import NewsletterSignup from '../components/NewsletterSignup';
 import './HomePage.css';
@@ -83,59 +84,295 @@ function use3DCarousel(total: number, autoPlayMs = 0) {
   return { active, goTo, prev, next, pause, resume };
 }
 
-/* Anti-Clockwise Orbital Clock Dial for Featured Tools (100% Responsive, Stays Inside Screen) */
+const ORBIT_TOOL_IDS = [
+  'video-player',
+  'youtube-video-downloader',
+  'instagram-reels-downloader',
+  'terabox-video-player',
+  'diskwala-video-player',
+  'pdf-merger',
+  'pdf-splitter',
+  'pdf-compressor',
+];
+
+function getSpotlightSlotIndex(rotationDeg: number, total: number): number {
+  if (total <= 0) return 0;
+  const step = 360 / total;
+  return ((Math.round(-rotationDeg / step) % total) + total) % total;
+}
+
+/* Interactive 360° Fidget-Spinner Tool Wheel with Inertia, Web Audio Ticks & Top Spotlight */
 function ToolsCarousel3D() {
-  const featured = getFeaturedTools().slice(0, 8);
+  const allActiveTools = getActiveTools();
+  const featured = ORBIT_TOOL_IDS
+    .map(id => allActiveTools.find(t => t.id === id))
+    .filter((t): t is NonNullable<typeof t> => Boolean(t));
   const total = featured.length;
+
   const [active, setActive] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const pauseTimeoutRef = useRef<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
 
-  // Auto-advance active spotlight tool in sync with anti-clockwise motion
+  const stageRef = useRef<HTMLDivElement>(null);
+  const wheelRef = useRef<HTMLDivElement>(null);
+
+  const rotationRef = useRef(0);
+  const velocityRef = useRef(0);
+  const modeRef = useRef<'ambient' | 'dragging' | 'inertia' | 'idle'>('ambient');
+  const hoveredRef = useRef(false);
+  const lastDetentRef = useRef(0);
+  const ignoreClickUntilRef = useRef(0);
+
+  const pointerStateRef = useRef({
+    down: false,
+    pointerId: -1,
+    hasDragged: false,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastAngle: 0,
+    lastTime: 0,
+    lastMoveAt: 0,
+  });
+
+  const getPointerAngleFromCenter = useCallback((clientX: number, clientY: number) => {
+    const stage = stageRef.current;
+    if (!stage) return { angle: 0, radius: 0 };
+    const rect = stage.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    return {
+      angle: (Math.atan2(dy, dx) * 180) / Math.PI,
+      radius: Math.hypot(dx, dy),
+    };
+  }, []);
+
+  const syncWheelVisual = useCallback(
+    (rot: number, emitAudio: boolean, speedForAudio = 0) => {
+      if (wheelRef.current) {
+        wheelRef.current.style.setProperty('--wheel-rot', `${rot.toFixed(2)}deg`);
+      }
+      const nextIdx = getSpotlightSlotIndex(rot, total);
+      if (nextIdx !== lastDetentRef.current) {
+        lastDetentRef.current = nextIdx;
+        setActive(nextIdx);
+        if (emitAudio) {
+          spinnerAudio.playTick(speedForAudio);
+        }
+      }
+    },
+    [total]
+  );
+
   useEffect(() => {
-    if (isPaused || total === 0) return;
-    const timer = window.setInterval(() => {
-      setActive(a => (a - 1 + total) % total);
-    }, 3200);
-    return () => clearInterval(timer);
-  }, [isPaused, total]);
+    syncWheelVisual(0, false, 0);
+    let frameId = 0;
+    let prevTime = performance.now();
 
-  const handlePause = () => {
-    if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current);
-    setIsPaused(true);
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
+      prevTime = now;
+
+      const mode = modeRef.current;
+      if (mode === 'ambient' && !hoveredRef.current) {
+        rotationRef.current -= 14 * dt;
+        syncWheelVisual(rotationRef.current, false, 0);
+      } else if (mode === 'inertia') {
+        const vel = velocityRef.current;
+        if (Math.abs(vel) > 26) {
+          rotationRef.current += vel * dt;
+          velocityRef.current *= Math.pow(0.26, dt);
+          syncWheelVisual(rotationRef.current, true, Math.abs(velocityRef.current));
+        } else {
+          const step = 360 / Math.max(1, total);
+          const targetRot = -Math.round(-rotationRef.current / step) * step;
+          const diff = targetRot - rotationRef.current;
+          rotationRef.current += diff * Math.min(1, dt * 11);
+          velocityRef.current *= Math.pow(0.05, dt);
+          syncWheelVisual(rotationRef.current, true, Math.max(120, Math.abs(diff) * 10));
+
+          if (Math.abs(diff) < 0.25 && Math.abs(velocityRef.current) < 6) {
+            rotationRef.current = targetRot;
+            velocityRef.current = 0;
+            modeRef.current = 'idle';
+            syncWheelVisual(targetRot, false, 0);
+          }
+        }
+      }
+
+      frameId = window.requestAnimationFrame(tick);
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [syncWheelVisual, total]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    spinnerAudio.unlock();
+
+    const now = performance.now();
+    const { angle } = getPointerAngleFromCenter(e.clientX, e.clientY);
+
+    pointerStateRef.current = {
+      down: true,
+      pointerId: e.pointerId,
+      hasDragged: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastAngle: angle,
+      lastTime: now,
+      lastMoveAt: now,
+    };
+
+    velocityRef.current = 0;
+    modeRef.current = 'dragging';
   };
 
-  const handleResume = () => {
-    if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current);
-    pauseTimeoutRef.current = window.setTimeout(() => {
-      setIsPaused(false);
-    }, 1500);
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const ps = pointerStateRef.current;
+    if (!ps.down || e.pointerId !== ps.pointerId) return;
+
+    const now = performance.now();
+    const travel = Math.hypot(e.clientX - ps.startX, e.clientY - ps.startY);
+    if (!ps.hasDragged && travel >= 6) {
+      ps.hasDragged = true;
+      setIsDragging(true);
+      try {
+        stageRef.current?.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if capture is unavailable
+      }
+    }
+
+    const { angle, radius } = getPointerAngleFromCenter(e.clientX, e.clientY);
+    let deltaDeg = 0;
+    if (radius >= 20) {
+      deltaDeg = angle - ps.lastAngle;
+      if (deltaDeg > 180) deltaDeg -= 360;
+      if (deltaDeg < -180) deltaDeg += 360;
+    } else {
+      deltaDeg = (e.clientX - ps.lastX) * 0.65;
+    }
+
+    if (ps.hasDragged && Math.abs(deltaDeg) > 0.01) {
+      rotationRef.current += deltaDeg;
+      const dtSec = Math.max(0.008, (now - ps.lastTime) / 1000);
+      const instVel = deltaDeg / dtSec;
+      const blendedVel = velocityRef.current * 0.42 + instVel * 0.58;
+      velocityRef.current = Math.max(-2800, Math.min(2800, blendedVel));
+      syncWheelVisual(rotationRef.current, true, Math.max(150, Math.abs(velocityRef.current)));
+      ps.lastMoveAt = now;
+    }
+
+    ps.lastX = e.clientX;
+    ps.lastAngle = angle;
+    ps.lastTime = now;
   };
 
-  const prev = () => setActive(a => (a - 1 + total) % total);
-  const next = () => setActive(a => (a + 1) % total);
+  const finishPointerDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const ps = pointerStateRef.current;
+    if (!ps.down || e.pointerId !== ps.pointerId) return;
+
+    ps.down = false;
+    setIsDragging(false);
+
+    try {
+      if (stageRef.current?.hasPointerCapture(e.pointerId)) {
+        stageRef.current.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
+
+    if (ps.hasDragged) {
+      ignoreClickUntilRef.current = performance.now() + 200;
+      const idleHoldMs = performance.now() - ps.lastMoveAt;
+      if (idleHoldMs > 95) {
+        velocityRef.current = 0;
+      } else {
+        velocityRef.current = Math.max(-2600, Math.min(2600, velocityRef.current * 1.15));
+      }
+    } else {
+      velocityRef.current = 0;
+    }
+
+    modeRef.current = 'inertia';
+  };
+
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (performance.now() < ignoreClickUntilRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  const spinByImpulse = (direction: -1 | 1) => {
+    spinnerAudio.unlock();
+    modeRef.current = 'inertia';
+    velocityRef.current = Math.max(
+      -2600,
+      Math.min(2600, velocityRef.current + direction * 560)
+    );
+  };
+
+  const toggleAudioMute = () => {
+    const nextMuted = !isMuted;
+    spinnerAudio.setMuted(nextMuted);
+    if (!nextMuted) {
+      spinnerAudio.unlock();
+      spinnerAudio.playTick(280);
+    }
+    setIsMuted(nextMuted);
+  };
 
   const activeTool = featured[active] || featured[0];
+  if (!activeTool) return null;
 
   return (
     <div
       className="tools-orbit-wrapper"
-      onMouseEnter={handlePause}
-      onMouseLeave={handleResume}
-      onTouchStart={handlePause}
-      onTouchEnd={handleResume}
+      onMouseEnter={() => { hoveredRef.current = true; }}
+      onMouseLeave={() => { hoveredRef.current = false; }}
     >
-      <div className="tools-orbit-stage">
+      {/* Fixed 12 o'clock Focal Point Badge showing the popped-up tool name */}
+      <Link
+        to={`/tools/${activeTool.slug}`}
+        className="tools-orbit-spotlight-badge"
+        title={`Open ${activeTool.name}`}
+      >
+        <span className="tools-orbit-spotlight-dot" aria-hidden="true" />
+        <span key={`pill-${activeTool.id}`} className="tools-orbit-spotlight-name">
+          {activeTool.name}
+        </span>
+      </Link>
+
+      <div
+        ref={stageRef}
+        className={`tools-orbit-stage ${isDragging ? 'is-dragging' : ''}`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishPointerDrag}
+        onPointerCancel={finishPointerDrag}
+        onClickCapture={handleClickCapture}
+      >
+        {/* Fixed 12 o'clock Target Notch / Glow Ring */}
+        <div className="tools-orbit-focal-point" aria-hidden="true" />
+
         {/* Subtle decorative orbit tracks */}
         <div className="tools-orbit-track" aria-hidden="true" />
         <div className="tools-orbit-track-inner" aria-hidden="true" />
 
-        {/* Center Spotlight Hub: Tool Name and Description ONLY (no category, no open tool) */}
+        {/* Center Spotlight Hub: Tool Name and Description */}
         <div className="tools-orbit-center">
           <Link
             to={`/tools/${activeTool.slug}`}
             className="tools-orbit-center-link"
             title={activeTool.name}
+            draggable={false}
           >
             <h3 key={`name-${activeTool.id}`} className="tools-orbit-center-title">
               {activeTool.name}
@@ -146,8 +383,8 @@ function ToolsCarousel3D() {
           </Link>
         </div>
 
-        {/* Rotating Wheel: Pure CSS anti-clockwise rotation */}
-        <div className={`tools-orbit-wheel ${isPaused ? 'paused' : ''}`}>
+        {/* Interactive Rotating Wheel */}
+        <div ref={wheelRef} className="tools-orbit-wheel">
           {featured.map((tool, i) => {
             const angle = (i * 360) / total;
             const Icon = getIconComponent(tool.icon, tool.id);
@@ -160,51 +397,54 @@ function ToolsCarousel3D() {
                 key={tool.id}
                 className={`tools-orbit-slot ${isCurrent ? 'active-slot' : ''}`}
                 style={{ '--slot-angle': `${angle}deg`, '--tool-color': color } as React.CSSProperties}
-                onMouseEnter={() => setActive(i)}
-                onClick={() => setActive(i)}
               >
-                <Link
-                  to={`/tools/${tool.slug}`}
-                  className="tools-orbit-icon-link"
-                  title={tool.name}
-                >
-                  <div className="tools-orbit-icon-inner">
-                    <Icon size={isCurrent ? 56 : 48} style={{ color }} />
-                  </div>
-                </Link>
+                <div className="tools-orbit-icon-counter">
+                  <Link
+                    to={`/tools/${tool.slug}`}
+                    className="tools-orbit-icon-link"
+                    title={tool.name}
+                    draggable={false}
+                  >
+                    <div className="tools-orbit-icon-inner">
+                      <Icon size={isCurrent ? 56 : 46} style={{ color }} />
+                    </div>
+                  </Link>
+                </div>
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Navigation Controls: Anti-clockwise and clockwise controls with dots */}
+      {/* Minimal Spinner Controls (No dots) */}
       <div className="tools-orbit-controls">
         <button
+          type="button"
           className="tools-orbit-arrow"
-          onClick={prev}
-          aria-label="Previous tool (anti-clockwise)"
-          title="Previous (anti-clockwise)"
+          onClick={() => spinByImpulse(-1)}
+          aria-label="Spin wheel counter-clockwise"
+          title="Spin counter-clockwise"
         >
           <ChevronLeft size={18} />
         </button>
 
-        <div className="tools-orbit-dots">
-          {featured.map((tool, i) => (
-            <button
-              key={tool.id}
-              className={`tools-orbit-dot ${i === active ? 'active' : ''}`}
-              onClick={() => setActive(i)}
-              aria-label={tool.name}
-            />
-          ))}
-        </div>
+        <button
+          type="button"
+          className="tools-orbit-sound-btn"
+          onClick={toggleAudioMute}
+          aria-label={isMuted ? 'Unmute spinner sound' : 'Mute spinner sound'}
+          title={isMuted ? 'Unmute spinner sound' : 'Mute spinner sound'}
+        >
+          {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          <span>{isMuted ? 'Muted' : 'Drag or flick'}</span>
+        </button>
 
         <button
+          type="button"
           className="tools-orbit-arrow"
-          onClick={next}
-          aria-label="Next tool (clockwise)"
-          title="Next (clockwise)"
+          onClick={() => spinByImpulse(1)}
+          aria-label="Spin wheel clockwise"
+          title="Spin clockwise"
         >
           <ChevronRight size={18} />
         </button>
@@ -557,7 +797,6 @@ export default function HomePage() {
     '75+ free browser-based online tools: play videos, merge PDFs, compress images, generate QR codes, convert formats, and more. Fast, private, no file uploads needed.'
   );
 
-  const featuredTools = getFeaturedTools();
   const activeTools = getActiveTools();
   const [faqOpen, setFaqOpen] = useState<number | null>(null);
 

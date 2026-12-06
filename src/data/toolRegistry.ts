@@ -326,7 +326,7 @@ export const tools: Tool[] = [
     slug: 'pinterest-image-downloader',
     icon: 'ImageDown',
     status: 'active',
-    isFeatured: true,
+    isFeatured: false,
     isNew: true,
     inputFormats: ['url', 'pin.it'],
     outputFormats: ['jpg', 'png', 'webp', 'mp4'],
