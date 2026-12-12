@@ -10,7 +10,7 @@ import {
   Link2, List, BookOpen, Type, CaseSensitive, ListMinus,
   GitCompare, ArrowUpDown, AlignLeft, KeyRound, Fingerprint,
   Palette, Paintbrush, Percent, BadgePercent, Calendar,
-  CalendarRange, Combine, Eraser
+  CalendarRange, Combine, Eraser, Bold
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import * as RealIcons from '../components/RealToolIcons';
@@ -34,7 +34,7 @@ const iconMap: Record<string, LucideIcon> = {
   Link2, List, BookOpen, Type, CaseSensitive, ListMinus,
   GitCompare, ArrowUpDown, AlignLeft, KeyRound, Fingerprint,
   Palette, Paintbrush, Percent, BadgePercent, Calendar,
-  CalendarRange, Combine, Eraser,
+  CalendarRange, Combine, Eraser, Bold,
   RulerIcon: Ruler,
   Dice5: Zap,
 };

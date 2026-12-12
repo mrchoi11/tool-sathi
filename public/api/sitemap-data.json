@@ -27,6 +27,7 @@
     "pdf-splitter",
     "pdf-compressor",
     "pdf-to-jpg",
+    "pdf-to-excel",
     "jpg-to-pdf",
     "pdf-metadata-viewer",
     "pdf-rotation-tool",
@@ -94,7 +95,8 @@
     "number-base-converter",
     "random-number-generator",
     "background-remover",
-    "html-to-word"
+    "html-to-word",
+    "text-to-bold"
   ],
   "pages": [
     {

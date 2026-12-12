@@ -810,3 +810,69 @@ input[type="range"]::-webkit-slider-thumb:hover {
   }
 }
 
+/* ==========================================================================
+   Text to Bold Fonts Side-by-Side Workspace
+   ========================================================================== */
+.bold-fonts-workspace {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.35fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.bold-fonts-input-panel {
+  position: sticky;
+  top: 84px;
+}
+
+.bold-fonts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.bold-font-card {
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  background: rgba(255, 255, 255, 0.92);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bold-font-card:hover {
+  border-color: rgba(99, 102, 241, 0.45);
+  box-shadow: 0 6px 18px -6px rgba(99, 102, 241, 0.16);
+}
+
+.bold-font-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.55rem;
+}
+
+.bold-font-card-preview {
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  font-size: 1rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: pointer;
+  user-select: all;
+}
+
+@media (max-width: 900px) {
+  .bold-fonts-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .bold-fonts-input-panel {
+    position: static;
+  }
+}
+

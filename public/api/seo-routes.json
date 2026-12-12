@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T10:46:21.784Z",
+  "generatedAt": "2026-12-12T11:14:28.811Z",
   "corePages": {
     "/": {
       "id": "page-home",
@@ -441,24 +441,52 @@
     "pdf-to-jpg": {
       "id": "tool-pdf-to-jpg",
       "slug": "pdf-to-jpg",
-      "name": "PDF to JPG",
+      "name": "PDF to Image (JPG / PNG)",
       "category": "pdf",
-      "description": "Convert PDF pages to JPG images.",
-      "longDescription": "",
+      "description": "Convert PDF pages into clean JPG, PNG, or WebP images with zero watermark and bulk ZIP download.",
+      "longDescription": "Render every page of your PDF into high-resolution JPG, PNG, or WebP images right in your browser with no watermarks. Download single pages separately or export all pages together in a ZIP file.",
       "inputFormats": [
         "pdf"
       ],
       "outputFormats": [
-        "jpg"
+        "jpg",
+        "png",
+        "webp",
+        "zip"
       ],
       "relatedTools": [
+        "pdf-to-excel",
         "jpg-to-pdf",
-        "pdf-to-png"
+        "pdf-merger"
       ],
       "isFeatured": false,
-      "title": "PDF to JPG Converter | ProToolBox",
-      "metaDescription": "Convert each page of a PDF to a JPG image.",
-      "keywords": "pdf, jpg, jpeg, convert, image"
+      "title": "PDF to Image (JPG / PNG) — No Watermark & Bulk ZIP | ProToolBox",
+      "metaDescription": "Convert PDF pages to high-resolution JPG, PNG, or WebP images with no watermark. Download individual pages or all pages as a ZIP archive.",
+      "keywords": "pdf to jpg, pdf to image, pdf to png, pdf to zip, no watermark, convert pdf pages"
+    },
+    "pdf-to-excel": {
+      "id": "tool-pdf-to-excel",
+      "slug": "pdf-to-excel",
+      "name": "PDF to Excel (.xlsx)",
+      "category": "pdf",
+      "description": "Extract tables and structured rows from PDF documents into editable Excel (.xlsx) & CSV spreadsheets.",
+      "longDescription": "Convert PDF invoices, bank statements, reports, and tables into real multi-sheet Excel (.xlsx) workbooks or CSV files 100% locally in your browser with live table preview.",
+      "inputFormats": [
+        "pdf"
+      ],
+      "outputFormats": [
+        "xlsx",
+        "csv"
+      ],
+      "relatedTools": [
+        "pdf-to-jpg",
+        "csv-to-json",
+        "pdf-merger"
+      ],
+      "isFeatured": true,
+      "title": "PDF to Excel Converter (.xlsx) — Free Online PDF Table Extractor | ProToolBox",
+      "metaDescription": "Convert PDF files and tables into editable Excel (.xlsx) and CSV spreadsheets in your browser with live preview. Free, fast, private.",
+      "keywords": "pdf to excel, pdf to xlsx, convert pdf to spreadsheet, extract table from pdf, pdf to csv"
     },
     "jpg-to-pdf": {
       "id": "tool-jpg-to-pdf",
@@ -1811,6 +1839,29 @@
       "title": "HTML to Word Converter — Free WYSIWYG Editor | ProToolBox",
       "metaDescription": "Convert HTML to Word DOCX or use the visual WYSIWYG editor with live HTML sync. Download as DOCX or HTML instantly — no server, 100% free.",
       "keywords": "html, word, docx, convert, editor, wysiwyg, rich text, document"
+    },
+    "text-to-bold": {
+      "id": "tool-text-to-bold",
+      "slug": "text-to-bold",
+      "name": "Text to Bold Generator (All Fonts)",
+      "category": "productivity",
+      "description": "Convert any heading or text into copy-paste Unicode bold fonts for Instagram captions, Meta Ads, LinkedIn, and WhatsApp.",
+      "longDescription": "Paste your heading, ad copy, or caption and instantly get bold versions across Sans-Serif, Serif, Italic, Script, Gothic, Monospace, and Badge font families side-by-side. Copied text pastes directly as bold in Meta Ads, Instagram, Facebook, and anywhere else.",
+      "inputFormats": [
+        "text"
+      ],
+      "outputFormats": [
+        "unicode-bold"
+      ],
+      "relatedTools": [
+        "case-converter",
+        "word-counter",
+        "character-counter"
+      ],
+      "isFeatured": true,
+      "title": "Text to Bold Generator — Copy-Paste Bold Fonts for Instagram & Meta Ads | ProToolBox",
+      "metaDescription": "Convert headings and text into bold Unicode font families side-by-side. Copy and paste real bold text into Instagram captions, Meta Ads headlines, LinkedIn, and WhatsApp.",
+      "keywords": "text to bold, bold text generator, instagram bold font, meta ads bold text, unicode bold, bold font copy paste, fancy bold text"
     }
   }
 }
