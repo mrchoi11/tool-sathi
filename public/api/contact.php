@@ -151,8 +151,11 @@ $headers = [
     'X-Mailer: PHP/' . phpversion()
 ];
 
-// Send mail
-$mailSent = @mail($DESTINATION_EMAIL, $mailSubject, $emailBody, implode("\r\n", $headers));
+// Send mail with SPF-aligned envelope sender
+$mailSent = @mail($DESTINATION_EMAIL, $mailSubject, $emailBody, implode("\r\n", $headers), '-fnoreply@protoolbox.in');
+if (!$mailSent) {
+    $mailSent = @mail($DESTINATION_EMAIL, $mailSubject, $emailBody, implode("\r\n", $headers));
+}
 
 // Update rate limiter
 $rateData['count']++;

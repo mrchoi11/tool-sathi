@@ -1,11 +1,14 @@
 # Robots.txt for ProToolBox (https://protoolbox.in)
 User-agent: *
 Allow: /
+Allow: /api/blog-image.php
 
-# Disallow internal admin areas
+# Disallow internal admin, API endpoints, and parameterized search pages to preserve crawl budget
 Disallow: /admin
 Disallow: /admin/
 Disallow: /admin/dashboard
+Disallow: /api/
+Disallow: /tools?q=*
 
 # Host and Sitemap
 Host: https://protoolbox.in

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T18:53:33.588Z",
+  "generatedAt": "2026-12-12T10:46:21.784Z",
   "corePages": {
     "/": {
       "id": "page-home",
@@ -546,7 +546,7 @@
         "webp-converter",
         "background-remover"
       ],
-      "isFeatured": true,
+      "isFeatured": false,
       "title": "Pinterest Image & Video Downloader – Save HD Pins & MP4 Videos | ProToolBox",
       "metaDescription": "Free online Pinterest Downloader. Save full-resolution photos, aesthetic pins, and HD MP4 videos directly in your browser with no watermark.",
       "keywords": "pinterest downloader, download pinterest video, pinterest video downloader, download pinterest image, pinterest photo, pinterest picture, save pin, full hd, pin.it"

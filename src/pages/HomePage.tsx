@@ -753,30 +753,46 @@ function SeoContentSection() {
   );
 }
 
-/* Hero Lottie Animation Component (lazy-loaded after initial paint) */
+/* Hero Lottie Animation Component (deferred until after initial paint & hydration) */
 function HeroLottie() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
     let anim: { destroy: () => void } | null = null;
+    let timerId: number | null = null;
+    let idleId: number | null = null;
 
-    import('lottie-web/build/player/lottie_light.js')
-      .then((mod) => {
-        if (cancelled || !containerRef.current) return;
-        const lottie = mod.default || mod;
-        anim = lottie.loadAnimation({
-          container: containerRef.current,
-          renderer: 'svg',
-          loop: true,
-          autoplay: true,
-          path: '/hero-lottie.json',
-        });
-      })
-      .catch(() => {});
+    const loadAnim = () => {
+      if (cancelled || !containerRef.current) return;
+      import('lottie-web/build/player/lottie_light.js')
+        .then((mod) => {
+          if (cancelled || !containerRef.current) return;
+          const lottie = mod.default || mod;
+          anim = lottie.loadAnimation({
+            container: containerRef.current,
+            renderer: 'svg',
+            loop: true,
+            autoplay: true,
+            path: '/hero-lottie.json',
+          });
+        })
+        .catch(() => {});
+    };
+
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    const cic = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+
+    if (typeof ric === 'function') {
+      idleId = ric(loadAnim, { timeout: 600 });
+    } else {
+      timerId = window.setTimeout(loadAnim, 180);
+    }
 
     return () => {
       cancelled = true;
+      if (idleId !== null && typeof cic === 'function') cic(idleId);
+      if (timerId !== null) window.clearTimeout(timerId);
       anim?.destroy();
     };
   }, []);

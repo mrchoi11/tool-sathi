@@ -1,7 +1,7 @@
 Options -Indexes
 
-# Block direct HTTP access to sensitive config, hidden, and internal route files
-<FilesMatch "^(config\.php|seo-routes\.json|sitemap-data\.json|\.htaccess|\.env.*|composer\.(json|lock))$">
+# Block direct HTTP access to sensitive config, hidden, and internal route/auth files
+<FilesMatch "^(config\.php|seo-routes\.json|sitemap-data\.json|\.htaccess|\.env.*|\.admin_.*\.json|composer\.(json|lock))$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -21,14 +21,17 @@ Options -Indexes
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
 
-  # Never cache HTML documents so CSS/JS hashed links are always in sync after deploys
+  # Revalidate HTML documents on every navigation so hashed JS/CSS links stay current with fast 304 checks
   <FilesMatch "\.(html|htm)$">
-    Header set Cache-Control "no-cache, no-store, must-revalidate"
-    Header set Pragma "no-cache"
-    Header set Expires "0"
+    Header set Cache-Control "public, max-age=0, must-revalidate"
   </FilesMatch>
 
-  # Long-term immutable cache for fingerprinted Vite assets
+  # Cache static non-API JSON manifests & Lottie animation
+  <FilesMatch "^(hero-lottie|manifest)\.json$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+
+  # Long-term immutable cache for fingerprinted Vite assets and media
   <FilesMatch "\.(css|js|mjs|wasm|onnx|png|jpg|jpeg|webp|svg|woff2)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
@@ -45,7 +48,15 @@ Options -Indexes
   RewriteEngine On
   RewriteBase /
 
-  # 1. Dynamic XML Sitemaps (Yoast / RankMath Style Index & Sub-Sitemaps)
+  # 0. Canonical Host (301 www -> apex) & strip duplicate trailing slashes to preserve crawl budget
+  RewriteCond %{HTTP_HOST} ^www\.protoolbox\.in$ [NC]
+  RewriteRule ^(.*)$ https://protoolbox.in/$1 [R=301,L]
+
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_URI} ^(.+)/+$
+  RewriteRule ^(.+)/+$ https://protoolbox.in/$1 [R=301,L]
+
+  # 1. Dynamic XML Sitemaps (Index & Sub-Sitemaps)
   RewriteRule ^sitemap\.xml$ /api/sitemap.php?type=index [QSA,L]
   RewriteRule ^sitemap_index\.xml$ /api/sitemap.php?type=index [QSA,L]
   RewriteRule ^post-sitemap\.xml$ /api/sitemap.php?type=post [QSA,L]
@@ -62,8 +73,8 @@ Options -Indexes
   RewriteRule ^api/?$ /api/terabox.php [QSA,L]
   RewriteRule ^api/(.*)$ /api/terabox.php [QSA,L]
 
-  # 4. SPA + Server-Rendered HTML Shell (Full SSR HTML for bots on /, SPA meta shell for other routes)
-  RewriteCond %{HTTP_USER_AGENT} (Googlebot|Google-InspectionTool|Bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Applebot|GPTBot|ClaudeBot|PerplexityBot) [NC]
+  # 4. SPA + Server-Rendered HTML Shell (Full SSR HTML for crawlers/bots on /, SPA meta shell for other routes)
+  RewriteCond %{HTTP_USER_AGENT} (Googlebot|Google-InspectionTool|GoogleOther|Google-Extended|Google-Read-Aloud|Storebot-Google|AdsBot-Google|Mediapartners-Google|APIs-Google|Bingbot|BingPreview|msnbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|facebot|ia_archiver|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Applebot|Slackbot|Discordbot|Screaming.?Frog|AhrefsBot|SemrushBot|PetalBot|GPTBot|ClaudeBot|OAI-SearchBot|PerplexityBot|Chrome-Lighthouse) [NC]
   RewriteRule ^$ /api/ssr.php [L]
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f

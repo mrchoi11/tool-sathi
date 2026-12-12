@@ -41,7 +41,7 @@ function resolvePublicCoverUrl(string $rawCover, string $slug, string $versionTa
     return $rawCover;
 }
 
-function fetchFirestoreCollectionCached(string $collection, string $cacheName, int $ttlSeconds = 60): array {
+function fetchFirestoreCollectionCached(string $collection, string $cacheName, int $ttlSeconds = 3600): array {
     global $FIREBASE_PROJECT;
     $cacheFile = sys_get_temp_dir() . '/' . $cacheName;
     if (file_exists($cacheFile) && (time() - filemtime($cacheFile) < $ttlSeconds)) {
@@ -52,7 +52,8 @@ function fetchFirestoreCollectionCached(string $collection, string $cacheName, i
     $apiUrl = "https://firestore.googleapis.com/v1/projects/{$FIREBASE_PROJECT}/databases/(default)/documents/{$collection}?pageSize=200";
     $ch = curl_init($apiUrl);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 4);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 1);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 2);
     foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt', '/etc/ssl/cert.pem'] as $ca) {
         if (@is_readable($ca)) {
             curl_setopt($ch, CURLOPT_CAINFO, $ca);
@@ -84,7 +85,7 @@ function fetchFirestoreCollectionCached(string $collection, string $cacheName, i
 }
 
 function getSeoOverridesMap(): array {
-    $docs = fetchFirestoreCollectionCached('seo_metadata', 'protoolbox_ssr_seo_overrides.json', 60);
+    $docs = fetchFirestoreCollectionCached('seo_metadata', 'protoolbox_ssr_seo_overrides.json', 3600);
     $map = [];
     foreach ($docs as $doc) {
         $nameParts = explode('/', $doc['name'] ?? '');
@@ -102,7 +103,7 @@ function getSeoOverridesMap(): array {
 }
 
 function getPublishedBlogPostsSsr(): array {
-    $docs = fetchFirestoreCollectionCached('blog_posts', 'protoolbox_ssr_blogs.json', 60);
+    $docs = fetchFirestoreCollectionCached('blog_posts', 'protoolbox_ssr_blogs.json', 3600);
     $posts = [];
     foreach ($docs as $doc) {
         $f = $doc['fields'] ?? [];
@@ -204,7 +205,7 @@ function isBotUserAgent(): bool {
     $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
     if ($ua === '') return false;
     return (bool) preg_match(
-        '/Googlebot|Google-InspectionTool|Bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|facebot|ia_archiver|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Applebot|Slackbot|Discordbot|Screaming Frog|AhrefsBot|SemrushBot|PetalBot|GPTBot|ClaudeBot|OAI-SearchBot|PerplexityBot/i',
+        '/Googlebot|Google-InspectionTool|GoogleOther|Google-Extended|Google-Read-Aloud|Storebot-Google|AdsBot-Google|Mediapartners-Google|APIs-Google|Bingbot|BingPreview|msnbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|facebot|ia_archiver|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Applebot|Slackbot|Discordbot|Screaming.?Frog|AhrefsBot|SemrushBot|PetalBot|GPTBot|ClaudeBot|OAI-SearchBot|PerplexityBot|Chrome-Lighthouse/i',
         $ua
     );
 }
@@ -288,6 +289,36 @@ if ($cleanPath === '/admin' || str_starts_with($cleanPath, '/admin/')) {
             '<section class="ssr-hero"><h1>' . esc($page['h1']) . '</h1><p>' . esc($description) . '</p></section>'
             . '<section class="ssr-section"><h2>Categories</h2><ul class="ssr-list">' . $catLinks . '</ul></section>'
             . '<section class="ssr-section"><h2>All Tools</h2><ul class="ssr-list">' . $toolLinks . '</ul></section>'
+        );
+    } elseif ($cleanPath === '/') {
+        $featuredCards = '';
+        $countFeatured = 0;
+        foreach ($tools as $t) {
+            if ($countFeatured < 8) {
+                $featuredCards .= '<article class="ssr-card"><h3><a href="/tools/' . esc($t['slug']) . '">' . esc($t['name']) . '</a></h3><p>' . esc($t['description']) . '</p></article>';
+                $countFeatured++;
+            }
+        }
+        $catLinks = '';
+        foreach ($categories as $c) {
+            $catLinks .= '<a href="/category/' . esc($c['catId']) . '" class="ssr-pill">' . esc($c['name']) . '</a> ';
+        }
+        $allToolLinks = '';
+        foreach ($tools as $t) {
+            $allToolLinks .= '<li><a href="/tools/' . esc($t['slug']) . '">' . esc($t['name']) . '</a></li>';
+        }
+        $blogCards = '';
+        $latestPosts = isBotUserAgent() ? array_slice(getPublishedBlogPostsSsr(), 0, 4) : [];
+        foreach ($latestPosts as $bp) {
+            $blogCards .= '<article class="ssr-card"><h3><a href="/blog/' . esc($bp['slug']) . '">' . esc($bp['title']) . '</a></h3><p>' . esc($bp['excerpt']) . '</p></article>';
+        }
+        $rootHtml = buildShellLayout(
+            '<section class="ssr-hero"><h1>' . esc($page['h1']) . '</h1><p>' . esc($description) . '</p>'
+            . '<div class="ssr-actions"><a href="/tools" class="ssr-btn">Browse All Tools</a><a href="/blog" class="ssr-btn ssr-btn-secondary">Read Tutorials &amp; Guides</a></div></section>'
+            . '<section class="ssr-section"><h2>Explore Our Top Tools</h2><div class="ssr-grid">' . $featuredCards . '</div></section>'
+            . '<section class="ssr-section"><h2>Browse by Category</h2><div class="ssr-pills">' . $catLinks . '</div></section>'
+            . ($blogCards !== '' ? '<section class="ssr-section"><h2>Latest Tutorials &amp; Guides</h2><div class="ssr-grid">' . $blogCards . '</div></section>' : '')
+            . '<section class="ssr-section"><h2>All Free Online Tools Directory</h2><ul class="ssr-list">' . $allToolLinks . '</ul></section>'
         );
     } else {
         $rootHtml = buildShellLayout(
@@ -576,7 +607,8 @@ if (!empty($jsonLdScripts)) {
     $output = str_replace('<!--SSR_JSONLD_END-->', $extraJsonLd . '    <!--SSR_JSONLD_END-->', $output);
 }
 
-$finalRootHtml = isBotUserAgent()
+$isBot = isBotUserAgent();
+$finalRootHtml = $isBot
     ? $rootHtml
     : '<div class="page-wrapper" aria-hidden="true"></div>';
 
@@ -589,11 +621,13 @@ $output = preg_replace(
 
 http_response_code($status);
 header('Content-Type: text/html; charset=utf-8');
-header('Cache-Control: no-cache, no-store, must-revalidate');
-header('Pragma: no-cache');
-header('Expires: 0');
+if ($isBot) {
+    header('Cache-Control: public, max-age=300, stale-while-revalidate=3600');
+} else {
+    header('Cache-Control: public, max-age=0, must-revalidate');
+}
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-header('Vary: Accept-Encoding');
+header('Vary: Accept-Encoding, User-Agent');
 echo $output;

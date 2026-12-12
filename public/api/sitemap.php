@@ -123,7 +123,7 @@ function formatSitemapDate($dateStr = null) {
 
 function getDynamicBlogPosts($projectId) {
     $cacheFile = sys_get_temp_dir() . '/protoolbox_sitemap_blogs.json';
-    $cacheTtl = 30; // 30 seconds for near-real-time updates
+    $cacheTtl = 1800; // 30 minutes (admin edits explicitly clear cache via ?clear_cache=1)
 
     // Force refresh if requested
     if (isset($_GET['clear_cache']) || isset($_GET['nocache'])) {
@@ -141,7 +141,8 @@ function getDynamicBlogPosts($projectId) {
 
     $ch = curl_init($apiUrl);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 6);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 3);
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
     curl_setopt($ch, CURLOPT_USERAGENT, 'ProToolBox-Sitemap-Bot/1.0');
     $res = curl_exec($ch);

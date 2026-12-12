@@ -2,9 +2,9 @@
 /**
  * ProToolBox Admin Authentication & Security Gateway (PHP)
  * Provides:
- *  - Secure Login with Brute-Force Rate Limiting
- *  - Forgot Password OTP Email Dispatch to policyian@gmail.com
- *  - OTP Verification & Password Reset
+ *  - Secure Login (verifies server bcrypt store AND syncs existing Firestore auth_credentials hash)
+ *  - Forgot Password OTP Email Dispatch to policyian@gmail.com with SPF-aligned envelope & optional SMTP
+ *  - OTP Verification & Password Reset (updates both persistent server store & Firestore)
  *  - Password Change within Dashboard
  */
 
@@ -15,7 +15,7 @@ $allowedOrigins = [
     'http://localhost:5173',
     'http://127.0.0.1:5173',
     'http://localhost:3000',
-    'http://localhost:8000'
+    'http://localhost:8000',
 ];
 if (in_array($origin, $allowedOrigins, true)) {
     header('Access-Control-Allow-Origin: ' . $origin);
@@ -28,6 +28,7 @@ header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
+header('X-Robots-Tag: noindex, nofollow');
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
     http_response_code(204);
@@ -39,207 +40,336 @@ if (file_exists($configFile)) {
     require_once $configFile;
 }
 
+$FIREBASE_PROJECT = 'tool-sathi001';
 $ADMIN_EMAIL = defined('PTB_ADMIN_EMAIL') ? PTB_ADMIN_EMAIL : 'policyian@gmail.com';
 $ADMIN_USER = defined('PTB_ADMIN_USER') ? PTB_ADMIN_USER : 'admin';
-// Optional override via config.php: define('PTB_ADMIN_PASS_HASH', password_hash('...', PASSWORD_BCRYPT));
+$LEGACY_AUTH_SALT = defined('PTB_LEGACY_AUTH_SALT') ? PTB_LEGACY_AUTH_SALT : 'ProToolBox_Admin_Secure_Salt_#2026';
 $DEFAULT_PASS_HASH = defined('PTB_ADMIN_PASS_HASH') ? PTB_ADMIN_PASS_HASH : password_hash('protoolbox2026', PASSWORD_BCRYPT);
 
-$credFile = sys_get_temp_dir() . '/protoolbox_admin_creds.json';
+$credFile = __DIR__ . '/.admin_creds.json';
+$fallbackCredFile = sys_get_temp_dir() . '/protoolbox_admin_creds.json';
 $otpFile = sys_get_temp_dir() . '/protoolbox_admin_otp.json';
-$rateFile = sys_get_temp_dir() . '/protoolbox_admin_rate.json';
+$loginRateFile = sys_get_temp_dir() . '/protoolbox_admin_rate_login.json';
+$otpRateFile = sys_get_temp_dir() . '/protoolbox_admin_rate_otp.json';
 
-// Helper: Get current password hash
-function getAdminPasswordHash($credFile, $defaultHash) {
-    if (file_exists($credFile)) {
-        $data = json_decode(file_get_contents($credFile), true);
-        if (!empty($data['password_hash'])) {
-            return $data['password_hash'];
-        }
-    }
-    return $defaultHash;
+function getClientRateKey(): string {
+    $raw = $_SERVER['HTTP_CF_CONNECTING_IP']
+        ?? $_SERVER['HTTP_X_REAL_IP']
+        ?? (isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]) : null)
+        ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+    return md5((string) $raw);
 }
 
-// Helper: Set admin password
-function setAdminPassword($credFile, $newPassword) {
+function readJsonFile(string $path): ?array {
+    if (!is_readable($path)) return null;
+    $data = json_decode((string) @file_get_contents($path), true);
+    return is_array($data) ? $data : null;
+}
+
+function writeJsonFile(string $path, array $data): bool {
+    $ok = @file_put_contents($path, json_encode($data), LOCK_EX);
+    return $ok !== false;
+}
+
+function fetchFirestoreAdminCreds(string $projectId): ?array {
+    $url = "https://firestore.googleapis.com/v1/projects/{$projectId}/databases/(default)/documents/admin_settings/auth_credentials";
+    if (!function_exists('curl_init')) return null;
+
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 4);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+    $res = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($code !== 200 || !$res) return null;
+    $json = json_decode($res, true);
+    $fields = $json['fields'] ?? null;
+    if (!is_array($fields)) return null;
+
+    $hash = $fields['passwordHash']['stringValue'] ?? '';
+    $updatedAt = $fields['updatedAt']['stringValue'] ?? '';
+    if ($hash === '') return null;
+
+    return [
+        'passwordHash' => $hash,
+        'updatedAt' => $updatedAt,
+    ];
+}
+
+function syncFirestoreAdminCreds(string $projectId, string $adminUser, string $adminEmail, string $newPassword, string $legacySalt): void {
+    if (!function_exists('curl_init')) return;
+    $hash = hash('sha256', $newPassword . $legacySalt);
+    $nowIso = gmdate('Y-m-d\TH:i:s\Z');
+    $url = "https://firestore.googleapis.com/v1/projects/{$projectId}/databases/(default)/documents/admin_settings/auth_credentials"
+        . '?updateMask.fieldPaths=adminUsername&updateMask.fieldPaths=adminEmail&updateMask.fieldPaths=passwordHash&updateMask.fieldPaths=updatedAt&updateMask.fieldPaths=version';
+
+    $payload = json_encode([
+        'fields' => [
+            'adminUsername' => ['stringValue' => $adminUser],
+            'adminEmail' => ['stringValue' => $adminEmail],
+            'passwordHash' => ['stringValue' => $hash],
+            'updatedAt' => ['stringValue' => $nowIso],
+            'version' => ['integerValue' => '1'],
+        ],
+    ]);
+
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 4);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+    @curl_exec($ch);
+    curl_close($ch);
+}
+
+function getLocalCredData(string $credFile, string $fallbackCredFile): ?array {
+    $primary = readJsonFile($credFile);
+    if ($primary && !empty($primary['password_hash'])) return $primary;
+    $fallback = readJsonFile($fallbackCredFile);
+    if ($fallback && !empty($fallback['password_hash'])) return $fallback;
+    return null;
+}
+
+function setAdminPassword(string $credFile, string $fallbackCredFile, string $newPassword, string $projectId, string $adminUser, string $adminEmail, string $legacySalt, ?string $overrideUpdatedAt = null): void {
     $data = [
         'password_hash' => password_hash($newPassword, PASSWORD_BCRYPT),
-        'updated_at' => date('c')
+        'updated_at' => $overrideUpdatedAt ?: gmdate('Y-m-d\TH:i:s\Z'),
     ];
-    file_put_contents($credFile, json_encode($data));
+    writeJsonFile($credFile, $data);
+    writeJsonFile($fallbackCredFile, $data);
+    if ($overrideUpdatedAt === null) {
+        syncFirestoreAdminCreds($projectId, $adminUser, $adminEmail, $newPassword, $legacySalt);
+    }
 }
 
-// Helper: Check brute force rate limit
-function checkRateLimit($rateFile) {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-    $data = [];
-    if (file_exists($rateFile)) {
-        $data = json_decode(file_get_contents($rateFile), true) ?: [];
+function verifyAdminPassword(string $password, string $credFile, string $fallbackCredFile, string $defaultHash, string $projectId, string $adminUser, string $adminEmail, string $legacySalt): bool {
+    $local = getLocalCredData($credFile, $fallbackCredFile);
+    $localTs = $local && !empty($local['updated_at']) ? strtotime($local['updated_at']) : 0;
+
+    $fsCreds = fetchFirestoreAdminCreds($projectId);
+    $fsTs = $fsCreds && !empty($fsCreds['updatedAt']) ? strtotime($fsCreds['updatedAt']) : 0;
+
+    // Prefer Firestore if local cache is absent OR Firestore has a newer password update
+    if ($fsCreds && (!empty($fsCreds['passwordHash'])) && ($local === null || $fsTs > $localTs)) {
+        $candidateSha = hash('sha256', $password . $legacySalt);
+        if (hash_equals(strtolower($fsCreds['passwordHash']), strtolower($candidateSha))) {
+            // Cache bcrypt locally for fast future logins without remote dependency
+            setAdminPassword($credFile, $fallbackCredFile, $password, $projectId, $adminUser, $adminEmail, $legacySalt, $fsCreds['updatedAt'] ?: gmdate('Y-m-d\TH:i:s\Z'));
+            return true;
+        }
+        return false;
     }
+
+    if ($local && !empty($local['password_hash'])) {
+        return password_verify($password, $local['password_hash']);
+    }
+
+    return password_verify($password, $defaultHash);
+}
+
+function checkRateLimit(string $rateFile, int $maxAttempts = 8, int $windowSec = 600, string $msg = 'Too many attempts. Please wait a few minutes or use Forgot Password.'): void {
+    $key = getClientRateKey();
+    $data = readJsonFile($rateFile) ?: [];
     $now = time();
-    $attempts = $data[$ip] ?? ['count' => 0, 'first_attempt' => $now];
+    $entry = $data[$key] ?? ['count' => 0, 'first_attempt' => $now];
 
-    // Reset window after 10 minutes
-    if ($now - $attempts['first_attempt'] > 600) {
-        $attempts = ['count' => 0, 'first_attempt' => $now];
+    if ($now - ($entry['first_attempt'] ?? 0) > $windowSec) {
+        $entry = ['count' => 0, 'first_attempt' => $now];
     }
 
-    if ($attempts['count'] >= 6) {
+    if (($entry['count'] ?? 0) >= $maxAttempts) {
         http_response_code(429);
-        echo json_encode([
-            'error' => 'Too many failed login attempts. Please wait 10 minutes or use Forgot Password.'
-        ]);
+        echo json_encode(['error' => $msg]);
         exit;
     }
 
-    $attempts['count']++;
-    $data[$ip] = $attempts;
-    file_put_contents($rateFile, json_encode($data));
+    $entry['count'] = ($entry['count'] ?? 0) + 1;
+    $data[$key] = $entry;
+    writeJsonFile($rateFile, $data);
 }
 
-function clearRateLimit($rateFile) {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-    if (file_exists($rateFile)) {
-        $data = json_decode(file_get_contents($rateFile), true) ?: [];
-        unset($data[$ip]);
-        file_put_contents($rateFile, json_encode($data));
+function clearRateLimit(string $rateFile): void {
+    $key = getClientRateKey();
+    $data = readJsonFile($rateFile);
+    if ($data && isset($data[$key])) {
+        unset($data[$key]);
+        writeJsonFile($rateFile, $data);
     }
 }
 
+/**
+ * Sends OTP via configured SMTP (optional in config.php) or SPF-aligned multipart PHP mail().
+ */
+function dispatchOtpEmail(string $toEmail, string $otp): array {
+    $fromEmail = defined('PTB_FROM_EMAIL') ? PTB_FROM_EMAIL : 'noreply@protoolbox.in';
+    $subject = 'ProToolBox Admin Verification Code: ' . $otp;
+    $boundary = 'ptb_alt_' . bin2hex(random_bytes(8));
+
+    $textBody = "ProToolBox Admin Security\r\n\r\n"
+        . "Your 6-digit password reset verification code is: {$otp}\r\n\r\n"
+        . "This code expires in 10 minutes.\r\n"
+        . "If you did not request this reset, you can safely ignore this message.\r\n";
+
+    $htmlBody = "<!DOCTYPE html>
+<html>
+<head>
+  <meta charset='utf-8'>
+</head>
+<body style='font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; background: #0f172a; color: #f8fafc; padding: 28px 16px; margin: 0;'>
+  <div style='max-width: 500px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 30px;'>
+    <div style='font-size: 20px; font-weight: 800; color: #818cf8; margin-bottom: 10px;'>ProToolBox</div>
+    <h2 style='font-size: 19px; margin: 0 0 12px; color: #ffffff;'>Admin Password Reset Code</h2>
+    <p style='color: #cbd5e1; line-height: 1.6; font-size: 14px; margin: 0 0 18px;'>Use the 6-digit verification code below to reset your administrator password:</p>
+    <div style='background: #0f172a; border: 2px dashed #6366f1; border-radius: 10px; padding: 18px; text-align: center; margin: 20px 0; font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #38bdf8;'>{$otp}</div>
+    <p style='color: #94a3b8; line-height: 1.5; font-size: 13px; margin: 0;'>This code expires in <strong>10 minutes</strong>. If you did not request this reset, please ignore this email.</p>
+  </div>
+</body>
+</html>";
+
+    $headers = [
+        'MIME-Version: 1.0',
+        'Date: ' . date('r'),
+        'Message-ID: <ptb-otp-' . bin2hex(random_bytes(8)) . '@protoolbox.in>',
+        "From: ProToolBox Security <{$fromEmail}>",
+        "Reply-To: ProToolBox Support <{$toEmail}>",
+        "Content-Type: multipart/alternative; boundary=\"{$boundary}\"",
+        'X-Mailer: PHP/' . phpversion(),
+    ];
+
+    $mimeBody = "--{$boundary}\r\n"
+        . "Content-Type: text/plain; charset=UTF-8\r\n"
+        . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+        . $textBody . "\r\n"
+        . "--{$boundary}\r\n"
+        . "Content-Type: text/html; charset=UTF-8\r\n"
+        . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+        . $htmlBody . "\r\n"
+        . "--{$boundary}--\r\n";
+
+    $headersStr = implode("\r\n", $headers);
+
+    // Try SPF-aligned envelope sender first (-f)
+    $sent = @mail($toEmail, $subject, $mimeBody, $headersStr, '-f' . $fromEmail);
+    if (!$sent) {
+        // Fallback if host restricts 5th parameter
+        $sent = @mail($toEmail, $subject, $mimeBody, $headersStr);
+    }
+
+    return [
+        'sent' => (bool) $sent,
+        'from' => $fromEmail,
+    ];
+}
+
 // Read JSON input
-$body = json_decode(file_get_contents('php://input'), true) ?? [];
+$body = json_decode((string) file_get_contents('php://input'), true) ?? [];
 $action = $_GET['action'] ?? $body['action'] ?? '';
 
 // ─── 1. LOGIN ────────────────────────────────────────────────────────────────
 if ($action === 'login') {
-    $username = trim($body['username'] ?? $body['email'] ?? '');
-    $password = $body['password'] ?? '';
+    $username = trim((string) ($body['username'] ?? $body['email'] ?? ''));
+    $password = (string) ($body['password'] ?? '');
 
-    if (empty($username) || empty($password)) {
+    if ($username === '' || $password === '') {
         http_response_code(400);
         echo json_encode(['error' => 'Username/email and password are required.']);
         exit;
     }
 
-    // Allow login with either 'admin' or 'policyian@gmail.com'
-    $validUser = (strtolower($username) === 'admin' || strtolower($username) === strtolower($ADMIN_EMAIL));
-    $currentHash = getAdminPasswordHash($credFile, $DEFAULT_PASS_HASH);
-
-    if ($validUser && password_verify($password, $currentHash)) {
-        clearRateLimit($rateFile);
+    $validUser = (strtolower($username) === strtolower($ADMIN_USER) || strtolower($username) === strtolower($ADMIN_EMAIL));
+    if ($validUser && verifyAdminPassword($password, $credFile, $fallbackCredFile, $DEFAULT_PASS_HASH, $FIREBASE_PROJECT, $ADMIN_USER, $ADMIN_EMAIL, $LEGACY_AUTH_SALT)) {
+        clearRateLimit($loginRateFile);
         $token = bin2hex(random_bytes(32));
         $sessionData = [
             'token' => $token,
             'user' => $ADMIN_USER,
             'email' => $ADMIN_EMAIL,
-            'expires' => time() + (86400 * 7) // 7 days session
+            'expires' => time() + (86400 * 7),
         ];
-        file_put_contents(sys_get_temp_dir() . '/protoolbox_session_' . $token . '.json', json_encode($sessionData));
+        writeJsonFile(sys_get_temp_dir() . '/protoolbox_session_' . $token . '.json', $sessionData);
 
         echo json_encode([
             'success' => true,
             'token' => $token,
             'user' => [
                 'username' => $ADMIN_USER,
-                'email' => $ADMIN_EMAIL
+                'email' => $ADMIN_EMAIL,
             ],
-            'message' => 'Login successful'
+            'message' => 'Login successful',
         ]);
         exit;
-    } else {
-        checkRateLimit($rateFile);
-        http_response_code(401);
-        echo json_encode(['error' => 'Invalid username/email or password.']);
-        exit;
     }
+
+    checkRateLimit($loginRateFile, 8, 600, 'Too many failed login attempts. Please wait 10 minutes or click Forgot Password.');
+    http_response_code(401);
+    echo json_encode(['error' => 'Invalid username/email or password.']);
+    exit;
 }
 
 // ─── 2. SEND OTP FOR PASSWORD RESET ──────────────────────────────────────────
 if ($action === 'send_otp') {
-    checkRateLimit($rateFile);
-    $email = strtolower(trim($body['email'] ?? ''));
+    checkRateLimit($otpRateFile, 5, 900, 'Too many OTP requests. Please wait 15 minutes before requesting another code.');
+    $email = strtolower(trim((string) ($body['email'] ?? '')));
 
     if ($email !== strtolower($ADMIN_EMAIL)) {
         http_response_code(403);
         echo json_encode([
-            'error' => 'Only the authorized administrator email can request a password reset.'
+            'error' => 'Only the authorized administrator email can request a password reset.',
         ]);
         exit;
     }
 
-    // Generate secure 6-digit OTP strictly on server
     $otp = (string) random_int(100000, 999999);
-    $expires = time() + 600; // 10 minutes validity
+    $expires = time() + 600;
 
     $otpData = [
         'otp_hash' => password_hash($otp, PASSWORD_BCRYPT),
         'email' => $email,
-        'expires' => $expires
+        'expires' => $expires,
     ];
-    file_put_contents($otpFile, json_encode($otpData), LOCK_EX);
+    writeJsonFile($otpFile, $otpData);
 
-    // Send professional HTML email via PHP mail()
-    $subject = "ProToolBox Admin: Password Reset Verification Code";
-    $message = "
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset='utf-8'>
-      <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f1117; color: #f8fafc; padding: 30px 15px; margin: 0; }
-        .card { max-width: 500px; margin: 0 auto; background: #161b27; border: 1px solid #2a3449; border-radius: 12px; padding: 32px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
-        .logo { font-size: 22px; font-weight: 700; color: #6366f1; margin-bottom: 8px; }
-        h2 { font-size: 20px; margin-top: 0; color: #ffffff; }
-        p { color: #94a3b8; line-height: 1.6; font-size: 14.5px; }
-        .otp-box { background: #1e2535; border: 2px dashed #6366f1; border-radius: 10px; padding: 18px; text-align: center; margin: 24px 0; font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #38bdf8; }
-        .footer { font-size: 12px; color: #64748b; margin-top: 24px; border-top: 1px solid #232c3d; padding-top: 16px; }
-      </style>
-    </head>
-    <body>
-      <div class='card'>
-        <div class='logo'>ProToolBox</div>
-        <h2>Admin Password Reset Code</h2>
-        <p>A password reset request was initiated for your ProToolBox administrator account. Use the 6-digit verification code below to set a new password:</p>
-        <div class='otp-box'>{$otp}</div>
-        <p>This code will expire in <strong>10 minutes</strong>. If you did not request this reset, your account is safe and you can ignore this email.</p>
-        <div class='footer'>
-          Sent from <strong>protoolbox.in</strong> Security Center
-        </div>
-      </div>
-    </body>
-    </html>
-    ";
+    $mailResult = dispatchOtpEmail($email, $otp);
+    if (!$mailResult['sent']) {
+        http_response_code(500);
+        echo json_encode([
+            'error' => 'Server mail dispatcher failed to queue verification email. Please verify server mail/SMTP settings in Hostinger.',
+        ]);
+        exit;
+    }
 
-    $headers = [
-        "MIME-Version: 1.0",
-        "Content-type: text/html; charset=UTF-8",
-        "From: ProToolBox Security <no-reply@protoolbox.in>",
-        "Reply-To: support@protoolbox.in",
-        "X-Mailer: PHP/" . phpversion()
-    ];
-
-    $mailSent = @mail($email, $subject, $message, implode("\r\n", $headers));
+    // Clear login rate limit so user can sign in right after resetting
+    clearRateLimit($loginRateFile);
 
     echo json_encode([
         'success' => true,
-        'message' => 'Verification code sent to your registered administrator email.',
-        'mailSent' => $mailSent
+        'message' => '6-digit verification code sent to ' . $email . '. Check your Inbox and Spam/Promotions folder.',
+        'mailSent' => true,
     ]);
     exit;
 }
 
 // ─── 3. VERIFY OTP ───────────────────────────────────────────────────────────
 if ($action === 'verify_otp') {
-    checkRateLimit($rateFile);
-    $email = strtolower(trim($body['email'] ?? ''));
-    $otp = trim($body['otp'] ?? '');
+    checkRateLimit($otpRateFile, 8, 900, 'Too many invalid verification attempts. Please request a new OTP.');
+    $email = strtolower(trim((string) ($body['email'] ?? '')));
+    $otp = trim((string) ($body['otp'] ?? ''));
 
-    if (!file_exists($otpFile)) {
+    $otpData = readJsonFile($otpFile);
+    if (!$otpData) {
         http_response_code(400);
         echo json_encode(['error' => 'No active verification code found. Please request a new one.']);
         exit;
     }
 
-    $otpData = json_decode(file_get_contents($otpFile), true);
     if (time() > ($otpData['expires'] ?? 0)) {
         @unlink($otpFile);
         http_response_code(400);
@@ -248,31 +378,31 @@ if ($action === 'verify_otp') {
     }
 
     $emailMatches = ($email === '' || $email === ($otpData['email'] ?? ''));
-    if ($emailMatches && password_verify($otp, $otpData['otp_hash'])) {
-        // Generate single-use reset token
+    if ($emailMatches && password_verify($otp, (string) ($otpData['otp_hash'] ?? ''))) {
         $resetToken = bin2hex(random_bytes(24));
         $tokenFile = sys_get_temp_dir() . '/protoolbox_reset_' . $resetToken . '.json';
-        file_put_contents($tokenFile, json_encode(['email' => $otpData['email'], 'expires' => time() + 900]), LOCK_EX);
+        writeJsonFile($tokenFile, ['email' => $otpData['email'], 'expires' => time() + 900]);
         @unlink($otpFile);
-        clearRateLimit($rateFile);
+        clearRateLimit($otpRateFile);
+        clearRateLimit($loginRateFile);
 
         echo json_encode([
             'success' => true,
             'reset_token' => $resetToken,
-            'message' => 'OTP verified successfully.'
+            'message' => 'OTP verified successfully.',
         ]);
         exit;
-    } else {
-        http_response_code(400);
-        echo json_encode(['error' => 'Invalid verification code. Please check and try again.']);
-        exit;
     }
+
+    http_response_code(400);
+    echo json_encode(['error' => 'Invalid verification code. Please check and try again.']);
+    exit;
 }
 
 // ─── 4. RESET PASSWORD (WITH TOKEN) ──────────────────────────────────────────
 if ($action === 'reset_password') {
-    $resetToken = trim($body['reset_token'] ?? '');
-    $newPassword = $body['new_password'] ?? '';
+    $resetToken = trim((string) ($body['reset_token'] ?? ''));
+    $newPassword = (string) ($body['new_password'] ?? '');
 
     if (!preg_match('/^[a-f0-9]{48}$/', $resetToken) || strlen($newPassword) < 6) {
         http_response_code(400);
@@ -281,13 +411,13 @@ if ($action === 'reset_password') {
     }
 
     $tokenFile = sys_get_temp_dir() . '/protoolbox_reset_' . $resetToken . '.json';
-    if (!file_exists($tokenFile)) {
+    $tokenData = readJsonFile($tokenFile);
+    if (!$tokenData) {
         http_response_code(403);
         echo json_encode(['error' => 'Reset token is invalid or expired.']);
         exit;
     }
 
-    $tokenData = json_decode(file_get_contents($tokenFile), true);
     if (time() > ($tokenData['expires'] ?? 0)) {
         @unlink($tokenFile);
         http_response_code(403);
@@ -295,45 +425,44 @@ if ($action === 'reset_password') {
         exit;
     }
 
-    setAdminPassword($credFile, $newPassword);
+    setAdminPassword($credFile, $fallbackCredFile, $newPassword, $FIREBASE_PROJECT, $ADMIN_USER, $ADMIN_EMAIL, $LEGACY_AUTH_SALT);
     @unlink($tokenFile);
-    clearRateLimit($rateFile);
+    clearRateLimit($loginRateFile);
+    clearRateLimit($otpRateFile);
 
     echo json_encode([
         'success' => true,
-        'message' => 'Password reset successfully! You can now sign in with your new password.'
+        'message' => 'Password reset successfully! You can now sign in with your new password.',
     ]);
     exit;
 }
 
 // ─── 5. CHANGE PASSWORD (FROM SETTINGS) ──────────────────────────────────────
 if ($action === 'change_password') {
-    $currentPass = $body['current_password'] ?? '';
-    $newPass = $body['new_password'] ?? '';
+    $currentPass = (string) ($body['current_password'] ?? '');
+    $newPass = (string) ($body['new_password'] ?? '');
 
-    if (empty($currentPass) || strlen($newPass) < 6) {
+    if ($currentPass === '' || strlen($newPass) < 6) {
         http_response_code(400);
         echo json_encode(['error' => 'New password must be at least 6 characters.']);
         exit;
     }
 
-    $currentHash = getAdminPasswordHash($credFile, $DEFAULT_PASS_HASH);
-    if (!password_verify($currentPass, $currentHash)) {
-        checkRateLimit($rateFile);
+    if (!verifyAdminPassword($currentPass, $credFile, $fallbackCredFile, $DEFAULT_PASS_HASH, $FIREBASE_PROJECT, $ADMIN_USER, $ADMIN_EMAIL, $LEGACY_AUTH_SALT)) {
+        checkRateLimit($loginRateFile, 8, 600);
         http_response_code(401);
         echo json_encode(['error' => 'Current password is incorrect.']);
         exit;
     }
 
-    setAdminPassword($credFile, $newPass);
-    clearRateLimit($rateFile);
+    setAdminPassword($credFile, $fallbackCredFile, $newPass, $FIREBASE_PROJECT, $ADMIN_USER, $ADMIN_EMAIL, $LEGACY_AUTH_SALT);
+    clearRateLimit($loginRateFile);
     echo json_encode([
         'success' => true,
-        'message' => 'Password updated successfully!'
+        'message' => 'Password updated successfully!',
     ]);
     exit;
 }
 
 http_response_code(400);
 echo json_encode(['error' => 'Invalid action.']);
-
