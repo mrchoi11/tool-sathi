@@ -624,7 +624,7 @@ header('Content-Type: text/html; charset=utf-8');
 if ($isBot) {
     header('Cache-Control: public, max-age=300, stale-while-revalidate=3600');
 } else {
-    header('Cache-Control: public, max-age=0, must-revalidate');
+    header('Cache-Control: no-cache, must-revalidate');
 }
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');

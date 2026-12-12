@@ -21,9 +21,9 @@ Options -Indexes
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
 
-  # Revalidate HTML documents on every navigation so hashed JS/CSS links stay current with fast 304 checks
+  # Revalidate HTML documents on every navigation so hashed JS/CSS links stay current without stale chunk errors
   <FilesMatch "\.(html|htm)$">
-    Header set Cache-Control "public, max-age=0, must-revalidate"
+    Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
 
   # Cache static non-API JSON manifests & Lottie animation

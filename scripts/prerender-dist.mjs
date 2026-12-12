@@ -25,3 +25,14 @@ const updated = html.replace(
 
 fs.writeFileSync(distIndexPath, updated, 'utf8');
 console.log('[prerender-dist] Prepared clean zero-CLS shell in dist/index.html');
+
+// Copy pdfjs-dist standard_fonts, cmaps, wasm, and iccs to dist/pdfjs/ so complex PDFs render with zero missing fonts or images
+const pdfjsAssets = ['standard_fonts', 'cmaps', 'wasm', 'iccs'];
+for (const folder of pdfjsAssets) {
+  const srcDir = path.join(rootDir, 'node_modules/pdfjs-dist', folder);
+  const destDir = path.join(rootDir, 'dist/pdfjs', folder);
+  if (fs.existsSync(srcDir)) {
+    fs.cpSync(srcDir, destDir, { recursive: true });
+  }
+}
+console.log('[prerender-dist] Copied pdfjs-dist fonts, cmaps, wasm & iccs to dist/pdfjs/');
